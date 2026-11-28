@@ -95,3 +95,11 @@ Lo pidió OGR Slip2D (2026-11-28), después de su 0.1.527.
 | Qué | Resultado |
 |---|---|
 | `tests/test_optimize_tolerance_rule_v0216.py` | 14 de 14. Contra el núcleo de la `v0.2.15` fallan 13: pasa el control de `optimize_technique_refusal` |
+| Suite del núcleo entera, `--jobs 4` (Windows), con el código de `52284de` | 1091 de 1091, sin fugas, código 0 |
+| CI de la PR 62 (Linux), primera corrida, sobre `dbb28ea` (la fusión de `52284de` en `main`) | Las tres Python del núcleo, las licencias, las fijaciones y OGR FEM2D, en verde. OGR Slip2D, con los dos fallos esperados y ninguno más (7768 casos: 7760 pasan, 2 fallan, 6 saltados): `test_the_entries_have_the_fields` (`rule.optimize_tolerance_not_positive` sin su castellano) y `test_the_samples_cover_every_code`. El mensaje de este último nombra también `rule.block_object_empty`, que no es un fallo: el test compara las muestras quitando los códigos de `RULES`, pero su mensaje imprime la diferencia sin quitarlos, y `block_object_empty` es de `RULES` y aparece como código anidado en una muestra |
+
+**La regla 8**, en Windows:
+
+| Qué | Resultado |
+|---|---|
+| OGR FEM2D `1e90b74` (fija `v0.2.13`) **entera**, con `--dev-core` y fuera de pantalla, contra `52284de` (2026-11-28 23:56 – 2026-11-29 00:10) | 901 casos: 901 pasan, 0 fallos, ninguna fuga, código 0. `shared: ogr_core 0.2.16.dev0 … @ 52284de`, `DEV CORE` antes y después. Su árbol, limpio antes y después. La corrió esta sesión |
