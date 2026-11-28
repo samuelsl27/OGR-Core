@@ -220,6 +220,8 @@ def rule_message(code: str, **args) -> Coded:
 #: Limit windows, Block Search objects, seismic coefficients, partial
 #: factors, boundary-relative line loads).
 OPTIMIZE_TECHNIQUE_UNKNOWN = "rule.optimize_technique_unknown"
+#: v0.2.16 (Slip2D D261) -- ``optimize_tolerance_refusal``
+OPTIMIZE_TOLERANCE_NOT_POSITIVE = "rule.optimize_tolerance_not_positive"
 SLOPE_LIMIT_WINDOWS_OVERLAP = "rule.slope_limit_windows_overlap"
 BLOCK_OBJECT_NAMED = "rule.block_object_named"
 BLOCK_LABEL_NAMED = "rule.block_label_named"
@@ -266,6 +268,9 @@ REFUSALS = {s.code: s for s in (
                 "Unknown optimisation technique {value!r}: it has to be one of "
                 "{allowed}.",
                 kinds=(("allowed", "technique_list"),)),       # v0.1.433
+    MessageSpec(OPTIMIZE_TOLERANCE_NOT_POSITIVE,              # v0.2.16
+                "The Optimize Surfaces tolerance must be a positive number, "
+                "got {value}."),
     MessageSpec(SLOPE_LIMIT_WINDOWS_OVERLAP,
                 "The two sets of Slope Limits overlap ([{a0:g}, {a1:g}] and "
                 "[{b0:g}, {b1:g}]). " + _OVERLAP_DETAIL),
