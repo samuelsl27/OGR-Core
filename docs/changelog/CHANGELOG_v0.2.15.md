@@ -1,0 +1,68 @@
+# OGR Core v0.2.15
+
+**La tabla de dovelas del informe titula el peso en kN/m (D455 de OGR Slip2D).** Decisión de la
+propietaria del 2026-11-28: una sola unidad, kN/m, para toda fuerza por metro de talud que se
+enseña o se exporta. Ningún número cambia: solo el rótulo de una columna. Es compatible: ningún
+programa tiene que cambiar código.
+
+Lo pidió OGR Slip2D (2026-11-28), después de su 0.1.514, que pasó a kN/m su panel de Interpretar,
+y de su 0.1.518 (`c6758bc`), que prepara su test del informe en castellano para las dos cabeceras.
+
+## 0. Lo que se encontró
+
+- **Las fuerzas de las dovelas son por metro de talud.** Lo dice el contrato de `LEMResult`
+  (desde Slip2D 0.1.107), y así las escribía ya la tabla de caras de Sarma del informe
+  (`_face_table`): PW, E, E′ y X en [kN/m]. La tabla de dovelas, justo encima, titulaba el peso
+  «Weight [kN]».
+- **El censo de las unidades de fuerza del informe** (`ogr_core/report/`, un solo módulo,
+  `report_generator.py`):
+
+  | Dónde | Rótulo | Qué es | Queda |
+  |---|---|---|---|
+  | `_slice_table`, línea 937 | `Weight\n[kN]` | el peso de la dovela, por metro de talud | **pasa a `[kN/m]`** |
+  | `_face_table`, líneas 1079–1080 | `PW`, `E`, `E′`, `X` en `[kN/m]` | fuerzas sobre las caras, por metro | ya en kN/m |
+  | tabla de materiales, líneas 888 y 892 | `Unit Weight`, `Sat. Unit Weight` en `[kN/m³]` | peso específico | kN/m³ |
+  | tabla de dovelas y de caras | `c`, `σ`, `τ_f`, `u`, `c̄` en `[kPa]` | tensiones | kPa |
+
+  **Ninguna otra fuerza por metro estaba escrita como kN.** `[kN]` solo aparecía en esa cabecera.
+  El informe no tabula los soportes, así que la capacidad de un soporte, que es por elemento, no
+  sale en él. Tampoco hay momentos (kN·m). Las demás apariciones de «kN» en el módulo son
+  comentarios, como el de la línea 600 («25.0 kN/m²», el nombre de una carga). Los nombres de
+  carga los compone `ogr_core/naming.py` con su unidad: «Dist {0:.1f} kN/m²» y «Line {0:.1f} kN/m».
+- Fuera del informe tampoco hay ninguna fuerza por metro rotulada `[kN]` en `ogr_core`. La «kN»
+  sola de `ogr_core/support/helical_anchor.py` («kN per anchor») es por elemento y está bien.
+
+## 1. Qué cambia
+
+- `ogr_core/report/report_generator.py`, `_slice_table`: la cabecera del peso pasa de
+
+  ```
+  T("Weight") + "\n[kN]"
+  ```
+
+  a
+
+  ```
+  T("Weight") + "\n[kN/m]"
+  ```
+
+  La traducción no cambia: `T("Weight")` es la misma cadena y la unidad va fuera de ella. Las
+  demás columnas, los decimales (el peso, con uno) y los valores, igual.
+- `tests/test_report_weight_unit_v0215.py`: 5 tests. La cabecera del peso es `Weight\n[kN/m]`,
+  con la columna del factor del peso y sin ella. Es la unidad de las fuerzas de la tabla de caras,
+  construida desde una cara. El número que se escribe no cambia, y ninguna columna de la tabla de
+  dovelas es una fuerza en `[kN]`. Contra el núcleo de la 0.2.14 fallan 4; el que pasa es el del
+  número.
+
+## 2. Lo que tiene que cambiar cada programa (regla 10)
+
+- **OGR Slip2D**: nada en su código. Su `tests/test_report_spanish_v1355.py` (desde su 0.1.518)
+  ya espera `Weight\n[kN/m]` con un núcleo ≥ 0.2.15, su `.devN` incluida. Cuando suba su fijación
+  a `v0.2.15`, puede quitar la rama de `[kN]` de ese test.
+- **OGR FEM2D**: nada. No usa el informe.
+
+## 3. Pruebas
+
+| Qué | Resultado |
+|---|---|
+| `tests/test_report_weight_unit_v0215.py` | 5 de 5; 4 fallan contra el núcleo de la 0.2.14 |

@@ -934,7 +934,10 @@ def _load_factor_rows(crit, T=_same) -> list:
 
 def _slice_table(crit, project, T=_same):
     from reportlab.lib.units import mm
-    header = ["#", T("Width") + "\n[m]", T("Weight") + "\n[kN]",
+    # v0.2.15 (D455 of OGR Slip2D) -- the weight is a force per metre of
+    # slope (``LEMResult``), in kN/m as the face table below writes its PW,
+    # E, E′ and X: one unit for every force per metre (the owner, 2026-11-28)
+    header = ["#", T("Width") + "\n[m]", T("Weight") + "\n[kN/m]",
               T("Base\nMat."), "c\n[kPa]", "φ\n[°]", "α\n[°]",
               T("Base σ") + "\n[kPa]", T("Shear str.") + "\n[kPa]",
               "u\n[kPa]"]
