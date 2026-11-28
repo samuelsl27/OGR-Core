@@ -66,3 +66,18 @@ y de su 0.1.518 (`c6758bc`), que prepara su test del informe en castellano para 
 | Qué | Resultado |
 |---|---|
 | `tests/test_report_weight_unit_v0215.py` | 5 de 5; 4 fallan contra el núcleo de la 0.2.14 |
+| Suite del núcleo entera, `--jobs 4` (Windows), en `d8e3aa1` | 1077 de 1077, sin fugas, código 0 |
+
+**La regla 8**, el 2026-11-28 en Windows, contra la rama `d455-peso-kn-por-metro`:
+
+| Qué | Resultado |
+|---|---|
+| OGR Slip2D `c6758bc` (su v0.1.518) entera contra `d8e3aa1` (13:14–13:36) | 7754 casos, 20 fallos en `test_lambda_closure_v1180.py` (11) y `test_lambda_floor_v1184.py` (9). **No vale como evidencia**: arrancó con el D468 de Slip2D sin commit en `ogr_slip2d/slicer.py`, que se fusionó como su 0.1.519 a las 13:35:44, y su sesión lanzó su propia suite a las 13:35:50, con esta aún en marcha. Se repitió |
+| OGR Slip2D `43cc959` (su v0.1.519) entera contra `d8e3aa1` (13:47–13:54) | 7754 casos, 21 fallos: los mismos 20 y uno del D468. **No vale como evidencia**: su sesión cambió `slicer.py` y el test del D468 a las 13:47:46 y 13:47:58. Los 20 eran de Slip2D, no de este cambio: caían igual contra la `v0.2.14` fijada (su regla del D468 cortaba las dovelas en el muro del 059), y los arregló en su 0.1.520 (`61f8ed8`). Se repitió |
+| OGR Slip2D `3754784` (su cierre de la 0.1.520) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla, contra `d8e3aa1` (14:21–14:27), sin otra suite de Slip2D en marcha | 7754 casos: 7752 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. `shared: ogr_core 0.2.15.dev0 … @ d8e3aa1`, `DEV CORE` antes y después. Su árbol, limpio antes y después. `test_report_spanish_v1355.py` espera y lee `Weight\n[kN/m]` |
+| OGR FEM2D, en local | No se corrió: su sesión tenía su propia suite en marcha. Cubierta por la CI de Linux, que no usa el informe |
+| CI de la PR 60 (Linux), primera corrida | El trabajo de Slip2D, rojo con 1 fallo, el esperado (`test_text_for_text: [('t', 'Weight\n[kN/m]')]`): tomó el `main` de Slip2D de GitHub, `f48df27`, anterior a su 0.1.518. El resto, en verde, OGR FEM2D incluido. Se repitió con Slip2D `3754784` en GitHub |
+
+`d8e3aa1` tiene el mismo `ogr_core` que el commit de la etiqueta: entre ellos solo cambian este
+changelog y el número de versión. `docs/consumidores.md` no cambia: la fila de OGR Slip2D se
+corrige cuando suba su fijación.
