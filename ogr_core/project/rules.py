@@ -23,6 +23,7 @@ Author: Samuel Sáez López (UPCT)
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Iterable, Optional
 
@@ -1330,6 +1331,43 @@ def optimize_technique_refusal(search_settings) -> Optional[Refusal]:
         "optimize_technique_unknown",
         _refusal(M.OPTIMIZE_TECHNIQUE_UNKNOWN, value=value,
                  allowed=", ".join(allowed)))
+
+
+def optimize_tolerance_refusal(search_settings) -> Optional[Refusal]:
+    """Why ``search_settings.optimize_tolerance`` cannot be the tolerance of
+    Optimize Surfaces, or None.
+
+    v0.2.16 (OGR Slip2D, its D261) — the Monte Carlo walk of Optimize
+    Surfaces stops when the factor of safety of the current pass differs
+    from the mean of the last five by less than this tolerance,
+    ``abs(current - mean) < tolerance``. With 0, a negative value or NaN
+    that test is never true, and the walk only stops by exhausting its
+    iterations; on a start where no trial reaches an evaluation it did not
+    stop at all (Slip2D 0.1.527 gave its engine a fixed-point cut of its
+    own). With +inf it is always true, so the walk stops as soon as it has
+    five passes, whatever they found. Only a finite positive value is a
+    tolerance.
+
+    Until this version three doors said three things: Slip2D's dialog does
+    not go below 1e-9, its API refused ≤ 0 and NaN with a bound of its own,
+    and a ``.ogr`` written by hand or a script was taken without a word.
+    This is the one rule they ask. It reads the settings alone; the default
+    (1e-9) and every finite value above 0 pass untouched.
+
+    ``not (v > 0)`` is the test, and not ``v <= 0``: NaN compares false with
+    everything, so only the first refuses it.
+    """
+    value = getattr(search_settings, "optimize_tolerance", None)
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return Refusal("optimize_tolerance_not_positive",
+                       _refusal(M.OPTIMIZE_TOLERANCE_NOT_POSITIVE,
+                                value=value))
+    if not (v > 0.0) or not math.isfinite(v):
+        return Refusal("optimize_tolerance_not_positive",
+                       _refusal(M.OPTIMIZE_TOLERANCE_NOT_POSITIVE, value=v))
+    return None
 
 
 def slope_limit_windows(search_settings) -> Optional[tuple]:
