@@ -7,7 +7,7 @@ Implements the different pore-pressure models used by the LEM solver:
     - NONE              → u = 0
     - WATER_TABLE       → u = γw · h  (h = head above the point)
     - PIEZO_LINE        → u = γw · (piezo_elevation - point.y)
-    - RU_COEFFICIENT    → u = Ru · γ · z  (z = depth below surface)
+    - RU_COEFFICIENT    → u = Ru · σv  (σv = weight of the soil column)
     - CONSTANT          → u = constant
 
 A project-level pore-pressure grid overrides all of these except the two
@@ -38,6 +38,22 @@ from .water_surfaces import (
 )
 
 GAMMA_WATER_DEFAULT = 9.81  # kN/m³
+
+#: v0.2.17 (D249 of OGR Slip2D) — the σv of the Ru model, u = ru·σv, is the
+#: weight of the soil column above the point, band by band, as the slice
+#: weighs (``ogr_core.loads.overburden._column_weight``): each band with the
+#: unit weight of its own material, saturated below the water table and
+#: natural above it. ru = u/(γ·z) with γ the TOTAL unit weight of the soil
+#: (Bishop & Morgenstern 1960; Duncan, Wright & Brandon 2014, eqs. 7.14 and
+#: A.12), and over several layers γ·z is the sum over the layers.
+#:
+#: Off, the code before it, bit for bit: the unit weight of the material at
+#: the BASE (``gamma_at(True)``, so its saturated weight if it opts into
+#: one, with or without a water table) times the whole depth. Measured by
+#: Slip2D on its two-layer slope (Ru = 0.3 below, γ = 20): a top layer of
+#: γ = 24 gave σv 1.2-16 % short of the column, and Bishop 3.1 % on the
+#: unsafe side. For the A/B only.
+RU_SIGMA_V_FROM_COLUMN = True
 
 # The grid methods, as stored in the settings. Kept as a module constant so
 # the guard below compares against the enum instead of loose string
@@ -81,6 +97,46 @@ def _auto_hu_at(polyline: Polyline, x: float) -> float:
     return 1.0
 
 
+def _ru_column_sigma_v(
+    project: Project,
+    point: Vertex,
+    ground_surface_y: float,
+    fallback: Material,
+) -> float:
+    """The soil term of Ru's σv: the column weight over ``point`` (kPa).
+
+    ``_column_weight`` finds the material of each band in the regions of
+    the project. Where it finds none — a project with no material, or with
+    materials and no region over the point: a direct call with a loose
+    material, as a script or a test makes — it weighs nothing, and u would
+    be 0 where it used to be ru·γ·z. There the column is ONE band of
+    ``fallback`` (the material passed in), weighed with the same rule:
+    saturated below the water table, natural above it.
+
+    "Found none" is read as a zero weight over a positive depth: a column
+    of soil weighs, so zero means no band had a material. (A material of
+    γ = 0 would also weigh zero; it is no soil, and the fallback is then
+    the material passed in, as before.)
+    """
+    depth = ground_surface_y - point.y
+    if depth <= 0.0:
+        return 0.0
+    if project.materials:
+        # Deferred: ``overburden`` imports from ``hydraulic``.
+        from ..loads.overburden import _column_weight
+        total = _column_weight(project, point.x, point.y,
+                               ground_surface_y, 1.0)[0]
+        if total != 0.0:
+            return total
+    wt_y = water_table_y_at(project, point.x)
+    if wt_y is None or wt_y <= point.y:
+        return fallback.gamma_at(False) * depth
+    if wt_y >= ground_surface_y:
+        return fallback.gamma_at(True) * depth
+    return (fallback.gamma_at(False) * (ground_surface_y - wt_y)
+            + fallback.gamma_at(True) * (wt_y - point.y))
+
+
 # ----------------------------------------------------------------------
 def pore_pressure_at(
     project: Project,
@@ -107,6 +163,15 @@ def pore_pressure_at(
             Ru's σv is computed with, when it is not ``material``: a
             Generalized Anisotropic slice takes the water of a linked
             material and keeps its own weight. None means ``material``.
+            v0.2.17 (D249 of OGR Slip2D) — with
+            :data:`RU_SIGMA_V_FROM_COLUMN` on, the Ru branch no longer
+            reads it: σv is the weight of the soil column, and each band
+            of it, the bottom one included, weighs with the material of
+            its region — for that slice the anisotropic material itself,
+            which is what this argument carried. It is read only when the
+            project has no material for the column to find (see
+            ``_ru_column_sigma_v``) and with the switch off. Kept because
+            the slicer of OGR Slip2D passes it.
 
     Returns:
         Pore pressure in kPa (always ≥ 0; suction is clamped to zero).
@@ -173,7 +238,11 @@ def pore_pressure_at(
         # than reading ``sat_unit_weight`` directly so that a material
         # which has NOT opted into a saturated unit weight cannot have
         # that unused number change its pore pressure through a back door.
-        sigma_v = (weight_material or material).gamma_at(True) * depth
+        if RU_SIGMA_V_FROM_COLUMN:
+            sigma_v = _ru_column_sigma_v(project, point, ground_surface_y,
+                                         weight_material or material)
+        else:
+            sigma_v = (weight_material or material).gamma_at(True) * depth
         if weight_factor != 1.0:
             sigma_v *= weight_factor
         # v0.1.61 — the vertical earth pressure INCLUDES the weight of any
