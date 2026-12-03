@@ -440,9 +440,10 @@ def _with_own_materials(project):
     computed on the project itself before (and without a link still does),
     so sharing the rest changes nothing it did; the materials are what the
     resolution replaces, and the user's must not change. Not a round trip
-    through ``to_dict``/``from_dict``: the loader migrates (it reads a
-    ``max_lambda`` of 1.5 as a file from before v0.1.90, D182), so that is
-    not an identity -- the reason ``ogr_api.snapshot`` copies with
+    through ``to_dict``/``from_dict``: the loader migrates (until OGR Core
+    0.2.18 it read a ``max_lambda`` of 1.5 as a file from before v0.1.90,
+    D182, and it still migrates other keys of old files), so that is not
+    an identity -- the reason ``ogr_api.snapshot`` copies with
     ``deepcopy``. The caches are dropped on the copy only, so none built
     from the user's materials is served to it.
     """

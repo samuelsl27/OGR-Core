@@ -1441,19 +1441,48 @@ class AdvancedSettings:
         if ("tensile_percent" not in data
                 and data.get("check_tensile_stresses") is True):
             data["check_tensile_stresses"] = False
-        # The lambda migrations below still decide by VALUE alone, and have
-        # the same flaw for the values they rewrite: a deliberate
-        # max_lambda of 1.5 reopens as 6.0 and a min_lambda of -1.5 as
-        # -0.1. Reported as D182 and deliberately not changed here.
+        # OGR Core 0.2.18 (D182 of OGR Slip2D, the owner's decision of
+        # 2026-12-03) -- the lambda migrations decide by PRESENCE too, as
+        # D178 above. They decided by value alone, so a deliberate
+        # max_lambda of 1.5 reopened as 6.0 and a min_lambda of -1.5 as
+        # -0.1, values a user may type on purpose since v0.1.90 and
+        # v0.1.106. Those two versions changed only the defaults and gave
+        # birth to no key; the keys that date a block are the ones born
+        # around them, and ``asdict`` writes every key on every save:
         #
-        # Applied in order, and they CHAIN on purpose: a project stored
-        # under v0.1.73 carries max_lambda 1.25, which v0.1.74 mapped to
-        # 1.5 and v0.1.90 maps on to 6.0. Landing such a project on an
-        # intermediate default nobody uses would be worse than either.
-        for key, old, new in (("min_lambda", -1.25, -1.5),
-                              ("min_lambda", -1.5, -0.1),
-                              ("max_lambda", 1.25, 1.5),
-                              ("max_lambda", 1.5, 6.0)):
+        #   tensile_percent, initial_fos, check_m_alpha    v0.1.74
+        #   parallel_search, parallel_cpu_percent           v0.1.97
+        #   max_base_angle_deg                              v0.1.121
+        #
+        # Without ``tensile_percent`` (before v0.1.74) the four rules apply
+        # in order, and they CHAIN on purpose: a project stored under
+        # v0.1.73 carries max_lambda 1.25, which v0.1.74 mapped to 1.5 and
+        # v0.1.90 maps on to 6.0. Landing such a project on an intermediate
+        # default nobody uses would be worse than either. A PARTIAL block
+        # written by hand (``{"max_lambda": 1.5}``) has no
+        # ``tensile_percent`` either, and counts as written before v0.1.74.
+        #
+        # With ``tensile_percent`` the block is v0.1.74 or later, when
+        # ±1.25 were no longer the defaults: ±1.25 is kept. max_lambda 1.5
+        # still becomes 6.0 when ``parallel_search`` is missing, and
+        # min_lambda -1.5 still becomes -0.1 when ``max_base_angle_deg``
+        # is missing. Those are the two windows the keys cannot tell apart,
+        # and in them a deliberate value still migrates:
+        #
+        #   v0.1.90 to v0.1.96    a max_lambda of 1.5 typed then -> 6.0
+        #   v0.1.106 to v0.1.120  a min_lambda of -1.5 typed then -> -0.1
+        if "tensile_percent" not in data:
+            rules = (("min_lambda", -1.25, -1.5),
+                     ("min_lambda", -1.5, -0.1),
+                     ("max_lambda", 1.25, 1.5),
+                     ("max_lambda", 1.5, 6.0))
+        else:
+            rules = ()
+            if "max_base_angle_deg" not in data:
+                rules += (("min_lambda", -1.5, -0.1),)
+            if "parallel_search" not in data:
+                rules += (("max_lambda", 1.5, 6.0),)
+        for key, old, new in rules:
             if key in data and abs(float(data[key]) - old) < 1e-12:
                 data[key] = new
         known = {f for f in cls.__dataclass_fields__}
