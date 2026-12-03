@@ -3,10 +3,11 @@
 """
 What the Hoek-Brown parameter calculator says about the values it was given
 (v0.1.352, D335), and what a strength model says when a design standard's
-partial factors could not be applied to it (v0.1.353, D335), with stable
-codes.
+partial factors could not be applied to it (v0.1.353, D335), and what
+``local_c_phi`` says of a strength it cannot read (OGR Core 0.2.18, D235 of
+OGR Slip2D), with stable codes.
 
-Codes are ``calc.*`` and ``factoring.*``.
+Codes are ``calc.*``, ``factoring.*`` and ``strength.*``.
 
 Author: Samuel Sáez López (UPCT)
 """
@@ -89,3 +90,27 @@ def factoring_joined(notes) -> Coded:
         else:
             items.append(as_nested(note))
     return factoring_note(JOINED, items=items)
+
+
+# ----------------------------------------------------------------------
+# A strength that cannot be read (OGR Core 0.2.18, D235 of OGR Slip2D)
+# ----------------------------------------------------------------------
+UNREADABLE_STRENGTH = "strength.unreadable"
+
+#: The message of :class:`ogr_core.materials.strength_model.
+#: UnreadableStrengthError`. ``model`` is the model's ``MODEL_ID``, a value
+#: of the kind ``"strength_model"``; ``tau`` is ``"nan"`` or ``"-inf"``.
+STRENGTH_MESSAGES = {s.code: s for s in (
+    MessageSpec(UNREADABLE_STRENGTH,
+                "The strength of material '{material}' ({model}) cannot be "
+                "read at an effective normal stress of {sigma_n:.6g} kPa: "
+                "its model gives a shear strength of {tau}.",
+                group_by=("material", "model", "tau"),
+                kinds=(("model", "strength_model"),)),
+)}
+
+
+def strength_message(code: str, **args) -> Coded:
+    """The message ``code`` with ``args``: its English sentence, carrying
+    the code and the values."""
+    return coded(STRENGTH_MESSAGES, code, **args)
