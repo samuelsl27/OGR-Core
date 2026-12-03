@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
+from ogr_core.enum_fields import enum_fields
 from ogr_core.hydraulic.hydraulic_properties import HydraulicProperties
 
 
@@ -34,6 +35,7 @@ class BCType(Enum):
     UNKNOWN = "unknown"          # seepage face (P = 0 or Q = 0)
 
 
+@enum_fields(bc_type=BCType)
 @dataclass
 class NodeBC:
     """Boundary condition applied at a single mesh node."""

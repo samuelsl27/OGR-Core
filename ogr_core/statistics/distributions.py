@@ -53,6 +53,7 @@ import random
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
+from ..enum_fields import enum_fields
 
 try:
     from scipy import stats as _st
@@ -108,6 +109,7 @@ EMPTY_RANGE = 1e-15
 
 
 # ======================================================================
+@enum_fields(dist_type=DistributionType)
 @dataclass
 class Distribution:
     """A statistical distribution for one random variable.

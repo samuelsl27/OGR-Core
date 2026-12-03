@@ -29,6 +29,7 @@ import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
+from ..enum_fields import enum_fields
 
 
 class AnnotationKind(Enum):
@@ -93,6 +94,7 @@ class AnnotationStyle:
                    visible=bool(d.get("visible", True)))
 
 
+@enum_fields(kind=AnnotationKind)
 @dataclass
 class Annotation:
     """One drawing object on the annotation layer."""

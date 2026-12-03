@@ -41,6 +41,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from ..enum_fields import enum_fields
+
 
 class BlockObjectKind(Enum):
     """The four Block Search objects of the reference."""
@@ -72,6 +74,8 @@ class PolylinePointMode(Enum):
     surface («Left / Right End Point»)."""
 
 
+@enum_fields(kind=BlockObjectKind, left_point=PolylinePointMode,
+             right_point=PolylinePointMode)
 @dataclass
 class BlockObjectSpec:
     """What a Block Search object is, as stored on its boundary.

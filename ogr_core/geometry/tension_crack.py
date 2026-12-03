@@ -12,6 +12,7 @@ Author: Samuel Sáez López (UPCT).
 from __future__ import annotations
 # v0.1.437 (D414) -- a value this build does not know is said by its code
 from ..file_messages import read_enum
+from ..enum_fields import enum_fields
 
 from dataclasses import dataclass
 from enum import Enum
@@ -29,6 +30,7 @@ class WaterLevelMode(Enum):
     USE_PIEZOMETRIC = "use_piezometric"      # water level = piezo y(x)
 
 
+@enum_fields(mode=WaterLevelMode)
 @dataclass
 class TensionCrackProperties:
     """Hydraulic properties of the Tension Crack zone.

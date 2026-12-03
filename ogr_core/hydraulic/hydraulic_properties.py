@@ -50,6 +50,7 @@ from .permeability_models import (  # noqa: E402
     _MODEL_FUNCS,
     library_for,
 )
+from ..enum_fields import enum_fields
 
 #: v0.1.275 (D271) — with the User Defined model, the saturated permeability
 #: IS the first point of the user curve (``HydraulicProperties.saturated_k``).
@@ -93,6 +94,8 @@ class UnsaturatedModel(Enum):
     USER_DEFINED = "user_defined"
 
 
+@enum_fields(model=PermeabilityModel,
+             simple_soil_type=SimpleSoilType)
 @dataclass
 class HydraulicProperties:
     """Permeability characteristics of one material."""
