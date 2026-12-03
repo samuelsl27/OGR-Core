@@ -933,6 +933,20 @@ def _load_factor_rows(crit, T=_same) -> list:
 
 
 def _slice_table(crit, project, T=_same):
+    """The table of the slices of ``crit``, one row per slice.
+
+    What it publishes, column by column: the width in m; the weight per metre
+    of slope in kN/m (the factored one, beside its factor, when a design
+    standard applied one); the material the base cuts; its c in kPa and φ in
+    degrees, as the material's strength model stores them, or «—» when the
+    model has no such parameter (OGR Core 0.2.18, D205 of OGR Slip2D: a power
+    curve or Hoek-Brown has neither, and the table printed 0 and 0); the base
+    inclination α; «Base σ», the TOTAL normal stress N/l, and «Shear str.»,
+    the shear strength τ_f per unit length of base, both in kPa by
+    ``slice_stress``, the rule the window of Interpret applies to the same
+    arrays; and the pore pressure u at the base in kPa. c, φ and α carry one
+    decimal.
+    """
     from reportlab.lib.units import mm
     # v0.2.15 (D455 of OGR Slip2D) -- the weight is a force per metre of
     # slope (``LEMResult``), in kN/m as the face table below writes its PW,
@@ -953,15 +967,19 @@ def _slice_table(crit, project, T=_same):
     fos = crit.fos
     for i, sl in enumerate(slices):
         mat = sl.material
-        c = phi = 0
+        # v0.2.18 (D205 of OGR Slip2D) -- no default: a material whose model
+        # has no c or no φ (a power curve, Hoek-Brown, an undrained clay)
+        # prints «—», as ``slice_rows`` publishes None for it. Both fell
+        # back to 0, so the table showed a material that does not exist.
+        c = phi = None
         if mat is not None:
             params = getattr(mat.strength, "params", None)
             if isinstance(params, dict):
-                c = params.get("cohesion", 0)
-                phi = params.get("friction_angle", 0)
+                c = params.get("cohesion")
+                phi = params.get("friction_angle")
             else:
-                c = getattr(mat.strength, "cohesion", 0)
-                phi = getattr(mat.strength, "friction_angle", 0)
+                c = getattr(mat.strength, "cohesion", None)
+                phi = getattr(mat.strength, "friction_angle", None)
         # v0.1.468 (D453) -- the STRESSES the columns say, N/l and τ_f: the
         # arrays are forces in kN/m (``LEMResult``, v0.1.107), and the table
         # printed them under its kPa, in every method; by the rule the panel
@@ -973,7 +991,7 @@ def _slice_table(crit, project, T=_same):
             _fmt(sl.width, 3),
             _fmt(sl.weight, 1),
             mm_name(mat) if mat else "—",
-            _fmt(c, 0), _fmt(phi, 0),
+            _fmt(c, 1), _fmt(phi, 1),
             _fmt(math.degrees(sl.base_angle), 1),
             _fmt(bn, 2),
             _fmt(ss, 2),
