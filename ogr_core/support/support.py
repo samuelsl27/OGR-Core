@@ -44,6 +44,7 @@ Author: Samuel Sáez López — UPCT
 from __future__ import annotations
 # v0.1.437 (D414) -- a value this build does not know is said by its code
 from ..file_messages import read_enum
+from ..enum_fields import enum_fields, or_none
 
 import math
 from abc import ABC, abstractmethod
@@ -1631,6 +1632,8 @@ class UserDefined(SupportType):
 LEVEL_TOL = 1e-6
 
 
+@enum_fields(force_application=or_none(ForceApplication),
+             orientation=or_none(ForceOrientation))
 @dataclass
 class SupportInstance:
     """A concrete placement of a support in the model.
@@ -1838,6 +1841,8 @@ class SupportInstance:
 # ======================================================================
 # Support Pattern — utility for placing a row of supports along a line
 # ======================================================================
+@enum_fields(force_application=or_none(ForceApplication),
+             orientation=or_none(ForceOrientation))
 @dataclass
 class SupportPattern:
     """Specification of a regular row of supports along a boundary.

@@ -56,6 +56,7 @@ import math
 from dataclasses import InitVar, dataclass, field
 from enum import Enum
 from typing import Optional
+from ..enum_fields import enum_fields, or_none
 
 try:
     import numpy as _np
@@ -104,6 +105,7 @@ def method_for_value_type(value_type) -> str:
     return f"grid_{vt.value}"
 
 
+@enum_fields(declared_type=or_none(GridValueType))
 @dataclass
 class WaterPressureGrid:
     """Grid of water-pressure data points with lazy interpolation.

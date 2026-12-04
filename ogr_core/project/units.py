@@ -13,6 +13,7 @@ Author: Samuel Sáez López (UPCT)
 from __future__ import annotations
 # v0.1.437 (D414) -- a value this build does not know is said by its code
 from ..file_messages import read_enum
+from ..enum_fields import enum_fields
 
 from dataclasses import dataclass
 from enum import Enum
@@ -45,6 +46,9 @@ class FailureDirection(Enum):
     LEFT_TO_RIGHT = "L2R"
 
 
+@enum_fields(system=UnitSystem, time=TimeUnit,
+             permeability=PermeabilityUnit,
+             failure_direction=FailureDirection)
 @dataclass
 class Units:
     """Active display-unit configuration for a project.

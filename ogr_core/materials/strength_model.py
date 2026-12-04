@@ -390,6 +390,70 @@ class SliceContext:
         )
 
 # ======================================================================
+class UnreadableStrengthError(ValueError):
+    """A strength model gave a shear strength that is NaN or −∞ where
+    :func:`local_c_phi` read it (OGR Core 0.2.18, D235 of OGR Slip2D).
+
+    ``local_c_phi`` took any τ that was not finite for rigid rock,
+    ``(1e12, 0)``: ``math.isfinite`` is False for +∞, −∞ and NaN alike, so a
+    model that returned NaN was indistinguishable from Infinite Strength. In
+    the lens of OGR Slip2D's D235 Bishop gave 2.787e10 as a VALID factor with
+    NaN, as with +∞, against 1.5511 with Mohr-Coulomb. +∞ is still Infinite
+    Strength, bit for bit (a decision of the program); NaN and −∞ are a
+    strength nobody can read, and say so here, with this type, for the
+    program to turn into an invalid surface with its own reason (the owner's
+    decision of 2026-12-03, option A).
+
+    Attributes:
+        material: the material read (the object), and ``material_name``,
+            its name.
+        model_id: the ``MODEL_ID`` of its strength model.
+        sigma_n: the effective normal stress the model was asked at, kPa
+            (σ'ₙ itself, or a step either side of it when the secant read
+            the envelope).
+        tau: what the model returned.
+        tau_class: ``"nan"`` or ``"-inf"``.
+        code, values: the message's code and its values
+            (:data:`ogr_core.materials.messages.STRENGTH_MESSAGES`), for the
+            interface to say it in the reader's language; ``message`` is
+            the coded English sentence, which is also ``str(error)``.
+
+    A ``ValueError``, so a caller that catches one for a model it cannot
+    evaluate (``ogr_core.support.bond``, D227) still catches it.
+    """
+
+    def __init__(self, material, model_id: str, sigma_n: float,
+                 tau: float) -> None:
+        from .messages import UNREADABLE_STRENGTH, strength_message
+        self.material = material
+        self.material_name = getattr(material, "name", None)
+        self.model_id = model_id
+        self.sigma_n = float(sigma_n)
+        self.tau = float(tau)
+        self.tau_class = "nan" if math.isnan(self.tau) else "-inf"
+        self.code = UNREADABLE_STRENGTH
+        self.values = {"material": self.material_name or "",
+                       "model": model_id or "", "sigma_n": self.sigma_n,
+                       "tau": self.tau_class}
+        self.message = strength_message(UNREADABLE_STRENGTH, **self.values)
+        super().__init__(str(self.message))
+
+    def __reduce__(self):
+        # the analysis jobs of the API come back from a subprocess
+        return (type(self), (self.material, self.model_id, self.sigma_n,
+                             self.tau))
+
+
+def _non_finite(material, strength, s: float, tau: float):
+    """``(1e12, 0.0)`` for a τ of +∞, Infinite Strength; for NaN or −∞,
+    raise :class:`UnreadableStrengthError` (D235)."""
+    if tau == math.inf:
+        return 1e12, 0.0  # InfiniteStrength
+    model_id = (getattr(strength, "MODEL_ID", None)
+                or type(strength).__name__)
+    raise UnreadableStrengthError(material, model_id, s, tau)
+
+
 def local_c_phi(slice_, material, sigma_n_eff: float,
                 sigma_v_probe=None) -> tuple:
     """Linearise the constitutive envelope at σ'ₙ.
@@ -457,6 +521,18 @@ def local_c_phi(slice_, material, sigma_n_eff: float,
     and the slope are clipped at zero, the matric suction of the slice
     (extended Mohr-Coulomb, Fredlund, Morgenstern & Widger 1978) is added
     as cohesion, and an infinite envelope gives (1e12, 0).
+
+    OGR Core 0.2.18 (D235 of OGR Slip2D) -- only +∞ is an infinite
+    envelope. A τ of NaN or −∞, at σ'ₙ or at either step of the secant,
+    raises :class:`UnreadableStrengthError`: it was read as rigid rock too,
+    without a word. A NaN or infinite analytical tangent is set aside for
+    the secant, as a tangent that raises always was (and as
+    ``_hoek_brown_slope`` does for its vertical envelope): ``max(0.0, nan)``
+    is 0.0 in Python, so a NaN slope became tan φ = 0 in silence, and a +∞
+    one gave (0, ∞). The secant reads the envelope itself, so a model whose
+    τ is unreadable there still raises. The matric suction ``c_suction`` is
+    not checked: it comes from the pore pressure of the slice, not from the
+    model, and a NaN there is not hidden -- it reaches the factor as NaN.
     """
     if material is None:
         return 0.0, 0.0
@@ -491,7 +567,7 @@ def local_c_phi(slice_, material, sigma_n_eff: float,
 
     tau_at_sn = _tau(sn)
     if not math.isfinite(tau_at_sn):
-        return 1e12, 0.0  # InfiniteStrength
+        return _non_finite(material, strength, sn, tau_at_sn)
 
     # Analytical tangent only valid for the non-context models
     tan_phi = None
@@ -502,6 +578,9 @@ def local_c_phi(slice_, material, sigma_n_eff: float,
                 tan_phi = tangent_fn(sn)
             except Exception:  # noqa: BLE001
                 tan_phi = None
+            # D235 -- a tangent that is not a finite number is no tangent
+            if tan_phi is not None and not math.isfinite(tan_phi):
+                tan_phi = None
 
     if tan_phi is None:
         base_delta = max(0.001, 0.0001 * sn)
@@ -509,12 +588,18 @@ def local_c_phi(slice_, material, sigma_n_eff: float,
         if sn - delta < 0:
             tau_hi = _tau(sn + delta)
             if not math.isfinite(tau_hi):
-                return 1e12, 0.0
+                return _non_finite(material, strength, sn + delta, tau_hi)
             tan_phi = (tau_hi - tau_at_sn) / delta
         else:
             tau_lo = _tau(sn - delta)
             tau_hi = _tau(sn + delta)
             if not (math.isfinite(tau_lo) and math.isfinite(tau_hi)):
+                # D235 -- an unreadable reading raises even beside a +∞:
+                # NaN or −∞ on either side first, then the infinite envelope
+                for s_read, t_read in ((sn - delta, tau_lo),
+                                       (sn + delta, tau_hi)):
+                    if not math.isfinite(t_read) and t_read != math.inf:
+                        _non_finite(material, strength, s_read, t_read)
                 return 1e12, 0.0
             tan_phi = (tau_hi - tau_lo) / (2.0 * delta)
 

@@ -63,6 +63,7 @@ import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
+from ..enum_fields import enum_fields
 
 try:
     import ezdxf
@@ -204,6 +205,7 @@ class DxfPolyline:
         return min(xs), min(ys), max(xs), max(ys)
 
 
+@enum_fields(proposed_kind=DxfEntityKind, kind=DxfEntityKind)
 @dataclass
 class DxfLayerInfo:
     """One row of the import dialog's layer table."""

@@ -38,6 +38,7 @@ from enum import Enum
 from typing import Optional
 
 from .distributions import Distribution, DistributionType
+from ..enum_fields import enum_fields
 
 
 class VariableKind(Enum):
@@ -64,6 +65,7 @@ _DIST_LOAD_PARAMS = ("magnitude_1", "magnitude_2")
 _LINE_LOAD_PARAMS = ("magnitude",)
 
 
+@enum_fields(kind=VariableKind)
 @dataclass
 class RandomVariable:
     """One uncertain model input."""

@@ -21,6 +21,7 @@ from typing import Optional
 from uuid import uuid4
 
 from ..geometry.primitives import Vertex
+from ..enum_fields import enum_fields
 
 
 class LoadOrientation(Enum):
@@ -55,6 +56,8 @@ class LoadAction(Enum):
 
 
 # ----------------------------------------------------------------------
+@enum_fields(orientation=LoadOrientation, distribution=LoadDistribution,
+              action=LoadAction)
 @dataclass
 class DistributedLoad:
     """Pressure-type load applied along a boundary segment.
@@ -167,6 +170,7 @@ class DistributedLoad:
 
 
 # ----------------------------------------------------------------------
+@enum_fields(orientation=LoadOrientation, action=LoadAction)
 @dataclass
 class LineLoad:
     """Concentrated force per unit out-of-plane length at a point."""
