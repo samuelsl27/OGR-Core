@@ -193,11 +193,18 @@ propietaria del mismo día. Una rama corta, un commit por ficha.
     entera. **Nada de D182, D183 ni D205 hizo fallar un test de Slip2D.**
   - Entre `ffa96f0` y la etiqueta, el código de `ogr_core` no cambia: el commit de la versión
     toca solo los dos números y este changelog.
-  - El trabajo «OGR Slip2D against this core» de la CI de la PR corre su `main` publicado, sin la
-    parte de D235: _pendiente_.
+  - El trabajo «OGR Slip2D against this core» de la CI de la PR (Linux, su `main` publicado,
+    `8216709`, sin la parte de D235): 7836 tests, 7829 pasan, **1 falla**, 6 saltados. El que
+    falla es `test_gc_guard_v1302.py::TestTheGuard::test_without_it_the_worker_destroys_it`
+    (línea 173, `watcher.threads == []`), un test de control de la interfaz Qt de Slip2D: la
+    recolección de basura en otro hilo y dónde se destruye un diálogo. **No es de esta versión**:
+    falla igual relanzado sobre el mismo commit (run 47294038867) y en una ejecución de control
+    sobre `main`, con el núcleo de `0a2a371`, que es el código de la v0.2.17 (run 47298009108:
+    los mismos 7829/1/6). La última CI verde de Slip2D aquí era del 2026-11-29, con un `main` de
+    Slip2D anterior; su corrida local en Windows lo pasa. Se le pasa a su sesión.
 - **OGR FEM2D, a mano no se corre: decisión de la propietaria del 2026-12-04.** Es una excepción
   a la regla 8, con dos razones: los cambios no le mueven nada (sección 2), y su código se está
   cambiando ahora mismo (su spec 008, sin commit). Una corrida contra ese árbol mediría un trabajo
   a medias y chocaría con las corridas de su sesión. Su suite pasa igualmente contra este núcleo
-  en el trabajo «OGR FEM2D against this core» de la CI de la PR (Linux, su `main` publicado):
-  _pendiente_.
+  en el trabajo «OGR FEM2D against this core» de la CI de la PR (Linux, su `main` publicado,
+  `5bda541`): **967 de 967**, sin fallos; igual en la ejecución relanzada.
