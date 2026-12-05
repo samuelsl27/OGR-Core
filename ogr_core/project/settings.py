@@ -1337,7 +1337,17 @@ class AdvancedSettings:
     # adding a single evaluation to a surface that already converges.
     max_lambda: float = 6.0
     iterate_steffensen: bool = True
-    # v0.1.97 — parallel surface search.
+    # v0.1.97 — a Grid Search shares its circles out across processes.
+    #
+    # These two fields are the GRID search's, and no other search's. In
+    # OGR Slip2D only ``GridSearch`` reads them: since its v0.1.540 the rule
+    # lives in ``ogr_slip2d.search.workers_for_share`` and the searches it
+    # covers in ``PARALLEL_SEARCH_METHODS`` (just "grid"). Its other seven
+    # searches — Slope, Auto Refine (both families), Block, Path, Simulated
+    # Annealing and Particle Swarm — run in one process whatever these say. The core
+    # promises nothing here for any other program: one that reads them says
+    # in its own code what for. (Until v0.2.19 this comment spoke of "the
+    # search", as if every search obeyed it: Slip2D's D137.)
     #
     # Processes and not threads: every inner loop of the solver is pure
     # Python, so the GIL would serialise them straight back. This cannot
@@ -1346,7 +1356,8 @@ class AdvancedSettings:
     # move while it is analysed — which is why the test that guards it
     # demands BIT-IDENTICAL output rather than agreement to a tolerance.
     parallel_search: bool = True
-    # Share of the machine's logical processors the search may occupy.
+    # Share of the machine's logical processors a Grid Search may occupy
+    # (the other searches use one process: see above).
     #
     # 50 % and not 100 %, and the reason is measured rather than polite:
     # on the Ej_2 reference grid the speed-up is flat from two workers

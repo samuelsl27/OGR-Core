@@ -34,6 +34,7 @@ están en curso y para quién, y cómo se pide y se adopta un cambio. Las reglas
 
 | Cambio | Para quién | Estado |
 |---|---|---|
+| D137 de Slip2D: el comentario de `parallel_search` y `parallel_cpu_percent` (`AdvancedSettings`) dice que el reparto en procesos es de la búsqueda en rejilla, y que en Slip2D las otras siete usan un proceso | OGR Slip2D | Hecho en `main`, sin etiquetar: sale con la próxima etiqueta, sin prisa. Solo un comentario: ningún valor por defecto, ni la serialización, ni un test. Pedido desde Slip2D 0.1.540 (`Slip2D\referencias\_traspaso_ogr-core_0.1.540`, que se borra con el OK de la propietaria). Al etiquetar, al changelog |
 | Una sola regla para «el núcleo no está copiado en el árbol del programa» | Los dos | Sin decidir. Hoy cada programa tiene la suya en un test, y no dicen lo mismo |
 | Un solo test de las acciones de la CI (el suelo de cada acción) | Los dos | Sin decidir. Hoy está copiado en los tres repositorios, cada copia con su lista |
 | El lector DXF cuenta `skipped` por capa (en `DxfLayer`, como `entity_counts`), y no solo en todo el dibujo | OGR FEM2D | Sin pedir: no bloquea nada. FEM2D lo usaría para decir de qué capa viene cada entidad que el lector deja fuera (su nota del 2026-11-24 sobre la v0.2.8) |
