@@ -222,6 +222,8 @@ def rule_message(code: str, **args) -> Coded:
 OPTIMIZE_TECHNIQUE_UNKNOWN = "rule.optimize_technique_unknown"
 #: v0.2.16 (Slip2D D261) -- ``optimize_tolerance_refusal``
 OPTIMIZE_TOLERANCE_NOT_POSITIVE = "rule.optimize_tolerance_not_positive"
+#: v0.2.21 (Slip2D D473) -- ``lambda_range_refusal``
+MIN_LAMBDA_BELOW_FLOOR = "rule.min_lambda_below_floor"
 SLOPE_LIMIT_WINDOWS_OVERLAP = "rule.slope_limit_windows_overlap"
 BLOCK_OBJECT_NAMED = "rule.block_object_named"
 BLOCK_LABEL_NAMED = "rule.block_label_named"
@@ -271,6 +273,11 @@ REFUSALS = {s.code: s for s in (
     MessageSpec(OPTIMIZE_TOLERANCE_NOT_POSITIVE,              # v0.2.16
                 "The Optimize Surfaces tolerance must be a positive number, "
                 "got {value}."),
+    MessageSpec(MIN_LAMBDA_BELOW_FLOOR,                       # v0.2.21
+                "The minimum λ must be a finite number of at least "
+                "{floor:g}, the lowest λ the interslice-force search of "
+                "Spencer and GLE can reach (a lower value would change "
+                "nothing); got {value}."),
     MessageSpec(SLOPE_LIMIT_WINDOWS_OVERLAP,
                 "The two sets of Slope Limits overlap ([{a0:g}, {a1:g}] and "
                 "[{b0:g}, {b1:g}]). " + _OVERLAP_DETAIL),

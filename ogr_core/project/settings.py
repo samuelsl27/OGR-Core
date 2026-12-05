@@ -1253,6 +1253,16 @@ class SeismicAnalysisSettings:
         return "ky" if self.needs_ky else "fos"
 
 
+#: v0.2.21 (OGR Slip2D, its D473) -- the lowest λ the interslice-force
+#: search of Spencer and GLE can reach: the low end of its calibrated grid.
+#: The program's ``lambda_grid`` clips that grid to ``min_lambda`` and to
+#: the grid's own reach, and the sampling past the grid when no bracket is
+#: found goes up only, so a ``min_lambda`` below this changes nothing:
+#: ``rules.lambda_range_refusal`` refuses it. The engine reads the floor
+#: from here; it cannot define one of its own.
+MIN_LAMBDA_FLOOR = -1.5
+
+
 @dataclass
 class AdvancedSettings:
     """Convergence and admissibility options for the limit-equilibrium run.
@@ -1329,6 +1339,12 @@ class AdvancedSettings:
     #
     # A user who wants the old reach still has it: the range is a setting,
     # and ``lambda_grid`` intersects the calibrated shape with it.
+    #
+    # v0.2.21 (D473 of OGR Slip2D) -- down to ``MIN_LAMBDA_FLOOR`` (-1.5),
+    # the low end of that shape, and no further: below it the setting
+    # does nothing, and ``rules.lambda_range_refusal`` refuses it. A file
+    # that carries less is read as it is (no migration by value, D182)
+    # and the analysis refuses it with its message.
     min_lambda: float = -0.1
     # v0.1.90 — was 1.5. The reference's own models carry max_lambda 6
     # with enforcement off; clipping at 1.5 left Spencer and GLE unable to
