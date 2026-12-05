@@ -1370,6 +1370,44 @@ def optimize_tolerance_refusal(search_settings) -> Optional[Refusal]:
     return None
 
 
+def lambda_range_refusal(advanced) -> Optional[Refusal]:
+    """Why ``advanced.min_lambda`` cannot be the low end of the λ range of
+    Spencer and GLE, or None.
+
+    v0.2.21 (OGR Slip2D, its D473) — the interslice-force search walks a
+    calibrated grid of λ from ``MIN_LAMBDA_FLOOR`` (-1.5) up, clipped to
+    ``[min_lambda, max_lambda]`` and to the grid's own reach; when no
+    bracket is found it samples past the grid upwards only. So a
+    ``min_lambda`` below the floor gives exactly what the floor gives: a
+    setting that does nothing. Measured in Slip2D (0.1.541, core 0.2.19):
+    no ``.ogr`` of its bank or of its suite asks for less, and the only
+    roots below -1.5 that appear are GLE's spurious family of its D143.
+
+    The rule reads the settings alone and changes nothing. The default
+    (-0.1), the floor itself (the ``modelo.ogr`` of Slip2D's validation
+    cases carry -1.5 exactly) and every finite value above it pass.
+    ``max_lambda`` is not looked at: above the grid there is the sampling,
+    and that setting does move the number.
+
+    ``not (v >= floor)`` is the test, and not ``v < floor``: NaN compares
+    false with everything, so only the first refuses it; ``math.isfinite``
+    refuses +inf.
+    """
+    from .settings import MIN_LAMBDA_FLOOR
+    value = getattr(advanced, "min_lambda", None)
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return Refusal("min_lambda_below_floor",
+                       _refusal(M.MIN_LAMBDA_BELOW_FLOOR, value=value,
+                                floor=MIN_LAMBDA_FLOOR))
+    if not (v >= MIN_LAMBDA_FLOOR) or not math.isfinite(v):
+        return Refusal("min_lambda_below_floor",
+                       _refusal(M.MIN_LAMBDA_BELOW_FLOOR, value=v,
+                                floor=MIN_LAMBDA_FLOOR))
+    return None
+
+
 def slope_limit_windows(search_settings) -> Optional[tuple]:
     """The two Slope Limit windows as ``((lo, hi), (lo, hi))``, first set
     first, or None unless both sets are complete. Each pair is sorted; the
