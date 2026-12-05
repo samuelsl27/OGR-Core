@@ -46,14 +46,21 @@ class _Recorder:
 
 @contextlib.contextmanager
 def _recorded_pools():
+    """The recording pool in the place of the real one. Without a console
+    on Windows ``stoppable_pool`` also points multiprocessing at
+    ``pythonw.exe``; that is put back too (rule 5: the suite's leak list
+    does not allow it, each program's does if its tests leave it)."""
     import concurrent.futures as cf
+    import multiprocessing.spawn as spawn
     raw = cf.ProcessPoolExecutor
+    exe = spawn.get_executable()
     cf.ProcessPoolExecutor = _Recorder
     _Recorder.made = []
     try:
         yield _Recorder.made
     finally:
         cf.ProcessPoolExecutor = raw
+        spawn.set_executable(exe)
 
 
 class TestScopes:

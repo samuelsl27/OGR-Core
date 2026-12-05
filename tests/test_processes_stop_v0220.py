@@ -29,6 +29,7 @@ stop, and the parent read the stop only after the next task had finished.
 """
 from __future__ import annotations
 
+import contextlib
 import sys
 import threading
 import time
@@ -43,6 +44,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 class _Stop(BaseException):
     """What a window's cancel raises from its watcher: not an
     ``Exception``."""
+
+
+@contextlib.contextmanager
+def _kept_executable():
+    """Put multiprocessing's executable back once the pool is closed: a
+    ``ProcessPoolExecutor`` may start a worker at any submit."""
+    import multiprocessing.spawn as spawn
+    exe = spawn.get_executable()
+    try:
+        yield
+    finally:
+        spawn.set_executable(exe)
 
 
 def _later(seconds, fn):
@@ -189,16 +202,20 @@ class TestTheParentReadsTheStopWhileItWaits:
 
 # ----------------------------------------------------------------------
 class TestARealPool:
+    """Without a console on Windows ``stoppable_pool`` points
+    multiprocessing at ``pythonw.exe``: each test puts it back (rule 5)."""
+
     def test_every_worker_gets_the_event(self):
         import _process_targets as T
         from ogr_core.processes import discard_pool, stoppable_pool
-        pool, stop = stoppable_pool(2)
-        try:
-            got = list(pool.map(T.worker_state, range(4)))
-            assert got == [(True, False)] * 4
-            assert list(pool.map(T.square, range(4))) == [0, 1, 4, 9]
-        finally:
-            discard_pool(pool, stop)
+        with _kept_executable():
+            pool, stop = stoppable_pool(2)
+            try:
+                got = list(pool.map(T.worker_state, range(4)))
+                assert got == [(True, False)] * 4
+                assert list(pool.map(T.square, range(4))) == [0, 1, 4, 9]
+            finally:
+                discard_pool(pool, stop)
 
     def _stop_a_minute(self, target):
         from ogr_core.processes import (BatchStopped, discard_pool,
@@ -227,14 +244,16 @@ class TestARealPool:
 
     def test_a_task_that_asks_stops(self):
         import _process_targets as T
-        elapsed, outcomes = self._stop_a_minute(T.spin)
+        with _kept_executable():
+            elapsed, outcomes = self._stop_a_minute(T.spin)
         assert elapsed < 20.0, elapsed
         assert "timeout" not in outcomes, outcomes
         assert "stopped" in outcomes, outcomes
 
     def test_a_task_at_its_checkpoints_stops(self):
         import _process_targets as T
-        elapsed, outcomes = self._stop_a_minute(T.spin_at_checkpoints)
+        with _kept_executable():
+            elapsed, outcomes = self._stop_a_minute(T.spin_at_checkpoints)
         assert elapsed < 20.0, elapsed
         assert "timeout" not in outcomes, outcomes
         assert "stopped" in outcomes, outcomes
