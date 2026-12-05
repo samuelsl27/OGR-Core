@@ -23,7 +23,8 @@ four terminals in front of the user when it computed. A job of
 ``pythonw.exe``, next to ``python.exe``, is the same interpreter without a
 console, so multiprocessing is pointed at it just before a pool is made
 (:func:`windowless_children`). With a console (a terminal, the test runner)
-the children share it and nothing changes; neither on another system, nor in
+the children share it and nothing changes; neither on another system, nor
+with faulthandler on (``pythonw.exe`` cannot start with it, v0.2.20), nor in
 a frozen build, whose workers start through the executable itself
 (``multiprocessing.freeze_support``, which the program calls first thing in
 its entry point).
@@ -237,12 +238,25 @@ def _in_venv(in_venv: Optional[bool]) -> bool:
     return (sys.prefix != sys.base_prefix) if in_venv is None else in_venv
 
 
+def _fault_handler(fault_handler: Optional[bool]) -> bool:
+    """Whether the workers of a pool would start with faulthandler on: the
+    ``PYTHONFAULTHANDLER`` variable, not empty, which they inherit, or
+    ``-X faulthandler``, which multiprocessing passes them (the argument is
+    for the tests). A ``faulthandler.enable()`` in this process's code does
+    not reach them."""
+    if fault_handler is not None:
+        return fault_handler
+    return (bool(os.environ.get("PYTHONFAULTHANDLER"))
+            or "faulthandler" in getattr(sys, "_xoptions", {}))
+
+
 def child_executable(platform: Optional[str] = None,
                      executable: Optional[str] = None,
                      console: Optional[int] = None,
                      frozen: Optional[bool] = None,
                      base_executable: Optional[str] = None,
-                     in_venv: Optional[bool] = None) -> Optional[str]:
+                     in_venv: Optional[bool] = None,
+                     fault_handler: Optional[bool] = None) -> Optional[str]:
     """The interpreter a pool's workers should start with, or None to leave
     multiprocessing its own. The arguments are for the tests; by default
     they are read from this process.
@@ -251,7 +265,15 @@ def child_executable(platform: Optional[str] = None,
     ``sys._base_executable``): the venv's is a launcher that multiprocessing
     cannot use. It is only right together with ``__PYVENV_LAUNCHER__``,
     which :func:`pool_context` sets while it starts each worker; alone, the
-    worker would run outside the venv (see the module docstring)."""
+    worker would run outside the venv (see the module docstring).
+
+    v0.2.20 -- None too when the workers would start with faulthandler on
+    (:func:`_fault_handler`). ``pythonw.exe`` has no ``stderr``, and with
+    faulthandler on it does not even start: it exits with code 1 (measured
+    with 3.14 here; on the CI, which sets ``PYTHONFAULTHANDLER=1``, every
+    windowless pool died with ``BrokenProcessPool``). Its workers then start
+    with ``python.exe``: the pool runs, with a console window per worker in
+    that rare case, and a crash dump has somewhere to go."""
     platform = sys.platform if platform is None else platform
     if platform != "win32":
         return None
@@ -263,6 +285,8 @@ def child_executable(platform: Optional[str] = None,
         import ctypes
         console = ctypes.windll.kernel32.GetConsoleWindow()
     if console:
+        return None
+    if _fault_handler(fault_handler):
         return None
     if _in_venv(in_venv):
         executable = (getattr(sys, "_base_executable", sys.executable)

@@ -74,7 +74,7 @@ class TestTheDecisions:
         from ogr_core.processes import child_executable
         venv_exe, base_exe = _two_trees()
         got = child_executable(platform="win32", executable=venv_exe,
-                               console=0, frozen=False,
+                               console=0, frozen=False, fault_handler=False,
                                base_executable=base_exe, in_venv=True)
         assert got == os.path.join(os.path.dirname(base_exe), "pythonw.exe")
 
@@ -82,22 +82,68 @@ class TestTheDecisions:
         from ogr_core.processes import child_executable
         venv_exe, base_exe = _two_trees()
         got = child_executable(platform="win32", executable=venv_exe,
-                               console=0, frozen=False,
+                               console=0, frozen=False, fault_handler=False,
                                base_executable=base_exe, in_venv=False)
         assert got == os.path.join(os.path.dirname(venv_exe), "pythonw.exe")
 
     def test_a_console_another_system_a_frozen_build_change_nothing(self):
         from ogr_core.processes import child_executable, pool_context
         venv_exe, base_exe = _two_trees()
-        for kw in ({"platform": "win32", "console": 1234, "frozen": False},
-                   {"platform": "linux", "console": 0, "frozen": False},
-                   {"platform": "darwin", "console": 0, "frozen": False},
-                   {"platform": "win32", "console": 0, "frozen": True}):
+        for kw in ({"platform": "win32", "console": 1234, "frozen": False, "fault_handler": False},
+                   {"platform": "linux", "console": 0, "frozen": False, "fault_handler": False},
+                   {"platform": "darwin", "console": 0, "frozen": False, "fault_handler": False},
+                   {"platform": "win32", "console": 0, "frozen": True, "fault_handler": False}):
             for in_venv in (True, False):
                 assert child_executable(executable=venv_exe, in_venv=in_venv,
                                         base_executable=base_exe, **kw) is None
                 assert pool_context(executable=venv_exe, in_venv=in_venv,
                                     base_executable=base_exe, **kw) is None
+
+    def test_with_faulthandler_on_it_is_none(self):
+        """v0.2.20: ``pythonw.exe`` cannot start with faulthandler on."""
+        from ogr_core.processes import (child_executable, pool_context,
+                                        windowless_children)
+        import multiprocessing.spawn as spawn
+        venv_exe, base_exe = _two_trees()
+        before = spawn.get_executable()
+        try:
+            for in_venv in (True, False):
+                kw = dict(platform="win32", executable=venv_exe, console=0,
+                          frozen=False, base_executable=base_exe,
+                          in_venv=in_venv)
+                assert child_executable(fault_handler=False, **kw) is not None
+                assert child_executable(fault_handler=True, **kw) is None
+                assert pool_context(fault_handler=True, **kw) is None
+                assert windowless_children(fault_handler=True, **kw) is None
+                assert spawn.get_executable() == before
+        finally:
+            spawn.set_executable(before)
+
+    def test_what_says_faulthandler_is_on(self):
+        import os as _os
+        import sys as _sys
+        from ogr_core.processes import _fault_handler
+        raw_env = _os.environ.get("PYTHONFAULTHANDLER")
+        raw_x = dict(_sys._xoptions)
+        try:
+            _os.environ.pop("PYTHONFAULTHANDLER", None)
+            _sys._xoptions.pop("faulthandler", None)
+            assert _fault_handler(None) is False
+            _os.environ["PYTHONFAULTHANDLER"] = ""        # empty: off
+            assert _fault_handler(None) is False
+            _os.environ["PYTHONFAULTHANDLER"] = "1"
+            assert _fault_handler(None) is True
+            _os.environ.pop("PYTHONFAULTHANDLER")
+            _sys._xoptions["faulthandler"] = True          # -X faulthandler
+            assert _fault_handler(None) is True
+            assert _fault_handler(False) is False          # the argument wins
+        finally:
+            _sys._xoptions.clear()
+            _sys._xoptions.update(raw_x)
+            if raw_env is None:
+                _os.environ.pop("PYTHONFAULTHANDLER", None)
+            else:
+                _os.environ["PYTHONFAULTHANDLER"] = raw_env
 
     def test_no_pythonw_is_none(self):
         from ogr_core.processes import child_executable
@@ -105,16 +151,16 @@ class TestTheDecisions:
         bare = _fake(tempfile.mkdtemp(prefix="ogr_test_base_"), ("python.exe",))
         bare_exe = os.path.join(bare, "python.exe")
         assert child_executable(platform="win32", executable=venv_exe,
-                                console=0, frozen=False, in_venv=True,
+                                console=0, frozen=False, fault_handler=False, in_venv=True,
                                 base_executable=bare_exe) is None
         assert child_executable(platform="win32", executable=bare_exe,
-                                console=0, frozen=False, in_venv=False) is None
+                                console=0, frozen=False, fault_handler=False, in_venv=False) is None
 
     def test_the_context_only_in_a_venv(self):
         from ogr_core import processes
         venv_exe, base_exe = _two_trees()
         kw = dict(platform="win32", executable=venv_exe, console=0,
-                  frozen=False, base_executable=base_exe)
+                  frozen=False, fault_handler=False, base_executable=base_exe)
         assert processes.pool_context(in_venv=False, **kw) is None
         assert isinstance(processes.pool_context(in_venv=True, **kw),
                           processes._VenvContext)
@@ -128,7 +174,7 @@ class TestTheDecisions:
         before = spawn.get_executable()
         try:
             got = windowless_children(platform="win32", executable=venv_exe,
-                                      console=0, frozen=False,
+                                      console=0, frozen=False, fault_handler=False,
                                       base_executable=base_exe, in_venv=True)
             assert got is not None
             assert spawn.get_executable() == before
@@ -142,7 +188,7 @@ class TestTheDecisions:
         before = spawn.get_executable()
         try:
             got = windowless_children(platform="win32", executable=venv_exe,
-                                      console=0, frozen=False,
+                                      console=0, frozen=False, fault_handler=False,
                                       base_executable=base_exe, in_venv=False)
             assert got == os.path.join(os.path.dirname(venv_exe),
                                        "pythonw.exe")
@@ -157,7 +203,7 @@ class TestTheDecisions:
         before = spawn.get_executable()
         try:
             assert windowless_children(platform="win32", executable=venv_exe,
-                                       console=99, frozen=False,
+                                       console=99, frozen=False, fault_handler=False,
                                        in_venv=False) is None
             assert spawn.get_executable() == before
         finally:
@@ -320,12 +366,19 @@ def _venv() -> Path:
 
 
 def _run(variant: str) -> dict:
+    """The child, without a console. Its environment is this one without
+    ``PYTHONFAULTHANDLER`` (the CI sets it), but for the variant that is
+    about that variable, where it is "1"."""
     if variant not in _RUNS:
         venv = _venv()
+        env = {k: v for k, v in os.environ.items()
+               if k.upper() != "PYTHONFAULTHANDLER"}
+        if variant == "faulthandler":
+            env["PYTHONFAULTHANDLER"] = "1"
         done = subprocess.run(
             [str(venv / "Scripts" / "python.exe"),
              str(venv.parent / "child.py"), variant, str(_ROOT)],
-            capture_output=True, text=True, timeout=300,
+            capture_output=True, text=True, timeout=300, env=env,
             creationflags=0x08000000)  # CREATE_NO_WINDOW: no console
         assert done.returncode == 0, done.stderr[-2000:]
         _RUNS[variant] = json.loads(done.stdout.strip().splitlines()[-1])
@@ -372,6 +425,21 @@ class TestARealPoolInAVenv:
         for exe, launcher in out["started"]:
             assert _same(exe, out["base_pythonw"]), (exe, out)
             assert _same(launcher, out["venv_pythonw"]), (launcher, out)
+
+    def test_with_faulthandler_on_it_runs_with_python_exe(self):
+        """v0.2.20: with ``PYTHONFAULTHANDLER=1`` the windowless pool died
+        (``pythonw.exe`` exits at once); now its workers are ``python.exe``,
+        started by multiprocessing's own venv path, inside the venv."""
+        _windows_only()
+        import ogr_core
+        out = _run("faulthandler")
+        assert "error" not in out, out
+        assert out["context"] is False and out["started"] == [], out
+        assert len(out["children"]) == 4, out
+        for prefix, core, exe in out["children"]:
+            assert exe.lower() == "python.exe", out
+            assert _same(prefix, _venv()), out
+            assert _same(core, ogr_core.__file__), out
 
     def test_the_venvs_pythonw_is_caught(self):
         _windows_only()
