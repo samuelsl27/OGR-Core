@@ -2,7 +2,8 @@
 
 Núcleo compartido de la suite: geometría, materiales, modelo de proyecto, cargas, soportes,
 hidráulica, estadística, anotaciones, DXF, informes, la malla y la filtración por elementos
-finitos, y el armazón de la capa de operaciones (`ogr_core.api`), sin Qt.
+finitos, el armazón de la capa de operaciones (`ogr_core.api`) y el de los conjuntos de procesos
+(`ogr_core.processes`), sin Qt.
 
 **Dos niveles de nombre**: *OpenGeoRock* (u *OGR Suite*) es el paraguas de los programas de la
 suite; **OGR Core** es la biblioteca común. La distribución se llama `ogr-core` y el paquete de

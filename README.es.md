@@ -4,7 +4,7 @@
 modelo de proyecto, cargas, soportes, hidráulica, estadística, anotaciones, DXF, informes, la
 malla y el solver de filtración por elementos finitos, y el armazón de la capa de operaciones de
 cada programa (`ogr_core.api`: registro, errores con código, trabajos en un proceso hijo, el puente
-con la ventana), sin Qt.
+con la ventana) y de sus conjuntos de procesos (`ogr_core.processes`), sin Qt.
 
 [English version](README.md)
 
@@ -26,7 +26,8 @@ de Python: los dos instalan un paquete llamado `ogr_core`, y ese Slip2D instala 
 
 ## Desarrollo
 
-Hace falta Python 3.11 o posterior (la CI corre 3.11, 3.12 y 3.13) y git. Nada más: el núcleo no
+Hace falta Python 3.11 o posterior (la CI corre 3.11, 3.12 y 3.13 en Linux, y los tests de los
+conjuntos de procesos también en Windows y macOS) y git. Nada más: el núcleo no
 tiene Qt ni código compilado.
 
 ```bash
