@@ -3,8 +3,8 @@
 **The shared core of the [OpenGeoRock](https://opengeorock.org) suite** — geometry, materials,
 project model, loads, supports, hydraulics, statistics, annotations, DXF, reports, the
 finite-element mesh and groundwater seepage solver, and the framework of each program's operations
-layer (`ogr_core.api`: registry, coded errors, jobs in a child process, the live bridge), without
-Qt.
+layer (`ogr_core.api`: registry, coded errors, jobs in a child process, the live bridge) and of its
+process pools (`ogr_core.processes`), without Qt.
 
 [Versión en español](README.es.md)
 
@@ -26,7 +26,8 @@ of the finite-element program's own package.
 
 ## Development
 
-You need Python 3.11 or newer (CI runs 3.11, 3.12 and 3.13) and git. Nothing else: the core has
+You need Python 3.11 or newer (CI runs 3.11, 3.12 and 3.13 on Linux, and the tests of the process
+pools on Windows and macOS too) and git. Nothing else: the core has
 no Qt and no compiled code.
 
 ```bash

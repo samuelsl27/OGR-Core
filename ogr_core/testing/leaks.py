@@ -526,6 +526,12 @@ def ADOPTED_WITH_THE_FIRST_APPLICATION(was, now, new) -> bool:  # noqa: N802
     return measured is not None and (was, now) == measured
 
 
+def TO_WINDOWLESS(was, now, new) -> bool:  # noqa: N802
+    """The executable of multiprocessing now names a ``pythonw.exe``
+    (v0.2.20: ``ogr_core.processes.windowless_children``)."""
+    return "pythonw" in str(now).lower()
+
+
 def FILLED_ONCE(was, now, new) -> bool:  # noqa: N802
     """The same container, from empty to filled (see value_of)."""
     head = str(was).split(":len=", 1)
@@ -548,7 +554,9 @@ class Allow:
 #: program's own packages keep or install is that program's list (see the
 #: module docstring); from OGR Slip2D's list of v0.1.471, the ten entries
 #: about ``ogr_gui``, ``ogr_api`` and the program's choices for matplotlib
-#: and multiprocessing stayed with it.
+#: and multiprocessing stayed with it. The one about multiprocessing's
+#: executable came here in v0.2.20, with ``ogr_core.processes``, the module
+#: that makes that change.
 ALLOWED = (
     # Caches and registries the core keeps on purpose.
     Allow("mod:ogr_core.geometry.ground._envelope", ANY,
@@ -615,6 +623,12 @@ ALLOWED = (
           "needs one"),
     Allow("mp.start_method", from_value("None"),
           "the first process pool fixes the default start method"),
+    # v0.2.20 -- moved here from OGR Slip2D's list with the module that
+    # does it.
+    Allow("mp.executable", TO_WINDOWLESS,
+          "ogr_core.processes.windowless_children points multiprocessing at "
+          "pythonw.exe before every pool when there is no console (Windows): "
+          "the core's choice, the same every time"),
 )
 
 

@@ -45,6 +45,33 @@ jobs:
           PYTHONFAULTHANDLER: "1"
         run: python tests/_runner.py
 
+  # v0.2.20 -- the process pools (ogr_core.processes) on the other two
+  # systems the programs run on. The suite above is Linux only, and what
+  # these files protect is mostly not: the windowless workers and the venv
+  # launcher are Windows, and macOS starts its workers by spawn, not fork.
+  # Only their files: the whole suite stays the job above's.
+  processes:
+    name: Process pools (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install the core
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: Run the tests of the process pools
+        env:
+          PYTHONFAULTHANDLER: "1"
+        run: python tests/_runner.py processes
+
   # v0.2.3 — the programs that use this core. Which they are, the tag each
   # one pins and the command of its whole suite are read from
   # docs/consumidores.md by .github/scripts/program_suite.py: none of it is
