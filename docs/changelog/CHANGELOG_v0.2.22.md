@@ -68,13 +68,17 @@ reducción de resistencia gastaba 2,3 GB por proceso, y 16 procesos se quedaban 
   no lleguen al `ctypes.windll` que comparte el resto del proceso.
 - `tests/test_processes_memory_v0222.py`: 20 tests.
   - Los lectores, sobre textos de `/proc/meminfo` y de `vm_stat` escritos a mano, con el valor
-    calculado a mano. Es la única prueba de la rama de macOS, que no está en la CI.
+    calculado a mano. La CI corre los tests de los pools también en macOS
+    (`Process pools (macos-15)`), así que allí `vm_stat` se lee de verdad.
   - Las unidades de `ru_maxrss`.
-  - La memoria libre de esta máquina: mayor que 0 y no mayor que el total, leído de otro campo.
-    Un sistema desconocido o una lectura que falla dan None.
+  - La memoria libre de esta máquina: mayor que 0 y no mayor que el total, leído de otro campo
+    (`ullTotalPhys` en Windows, `MemTotal` en Linux, `sysctl hw.memsize` en macOS). Un sistema
+    desconocido o una lectura que falla dan None.
   - En Windows, la menor de las dos, y cada una de ellas mueve el resultado.
   - Un pool real (regla 1): un trabajador reserva 256 MiB escritos, y su pico sube al menos eso
-    menos un 5 %. En Linux, esto prueba también los kibibytes de `ru_maxrss`.
+    menos un 5 %. En Linux, esto prueba también los kibibytes de `ru_maxrss`. En macOS solo
+    prueba que no se lee de menos: un pico en bytes multiplicado por 1024 también pasaría, y eso
+    lo cubre el test de las unidades.
   - El número de procesos (regla 7): cada argumento lo mueve, con casos calculados a mano, por
     ejemplo 32 GiB libres, 2,3 GiB por proceso y un 20 % de reserva dan 11. Nunca baja de 1, y lo
     que no se puede comprobar no se recorta.
@@ -114,5 +118,12 @@ reducción de resistencia gastaba 2,3 GB por proceso, y 16 procesos se quedaban 
 | OGR Slip2D `5e0ae2a` (fija `v0.2.21`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla, contra `7fdcaf4` (2026-12-05, terminó a las 23:20) | 7903 casos: 7901 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.22.dev0 … @ 7fdcaf4` y `DEV CORE`. Su árbol estaba limpio antes y después |
 | OGR FEM2D `bfc65f8` (fija `v0.2.20`) **entera**, con `--jobs 8` (su `AGENTS.md`), `--dev-core` y fuera de pantalla, contra `7fdcaf4`, a la vez que la de Slip2D (2026-12-05, terminó a las 23:27) | 1312 de 1312, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.22.dev0 … @ 7fdcaf4` y `DEV CORE`. Su sesión dejó el árbol limpio y en pausa antes de la corrida, a petición de la propietaria |
 
-`7fdcaf4` tiene el `ogr_core` de esta versión. El commit que lo sigue solo añade este changelog,
-la fila de `docs/consumidores.md` y el número de versión.
+`7fdcaf4` tiene el `ogr_core` de esta versión. Los commits que lo siguen solo añaden este
+changelog, la fila de `docs/consumidores.md` y el número de versión, y corrigen el test de la
+memoria libre en macOS (abajo).
+
+**Corregido tras la primera CI de la PR 82.** El changelog y el test decían que macOS no estaba
+en la CI, pero el trabajo `Process pools (macos-15)` corre los tests de los pools, y allí pasaron
+todos: el pool real y `available_memory()` con `vm_stat`, que de otro modo se habría saltado. Solo
+se saltaba «mayor que 0 y no mayor que el total», porque el test no sabía leer el total en macOS.
+Ahora lo lee de `sysctl hw.memsize`. No cambia nada de `ogr_core`.

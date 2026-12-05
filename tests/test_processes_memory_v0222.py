@@ -11,13 +11,15 @@ sixteen processes ran past the machine's memory (``BrokenProcessPool``).
 1. **The readers of each system**, on texts written by hand with their
    value worked out by hand: ``/proc/meminfo`` gives kibibytes, ``vm_stat``
    pages of the size its first line says, and ``ru_maxrss`` kibibytes on
-   Linux and bytes on macOS. macOS is not on the CI: its reader is tested
-   here and nowhere else.
+   Linux and bytes on macOS. The process-pool tests of the CI run on
+   macOS too (``Process pools (macos-15)``), so ``vm_stat`` is also read
+   there for real.
 2. **The free memory of this machine** is above zero and not above its
    total, read from another field (``ullTotalPhys`` on Windows,
-   ``MemTotal`` on Linux). A system it does not know, or a read that
+   ``MemTotal`` on Linux, ``sysctl hw.memsize`` on macOS). A system it does not know, or a read that
    fails, gives None and not an exception. On Windows it is the smaller of
-   the physical memory free and the commit charge free (rule 7: each of the two moves it; measured on this machine,
+   the physical memory free and the commit charge free (rule 7: each of
+   the two moves it; measured on this machine,
    the commit charge was the smaller, 23.2 against 27.0 GB).
 3. **The peak of a worker** (rule 1: against an amount known beforehand,
    not against what the code gives today): a worker of a real pool holds
@@ -112,6 +114,11 @@ def _total_memory():
             for line in f:
                 if line.startswith("MemTotal:"):
                     return int(line.split()[1]) * 1024
+    if sys.platform == "darwin":
+        import subprocess
+        done = subprocess.run(["sysctl", "-n", "hw.memsize"],
+                              capture_output=True, text=True, timeout=10)
+        return int(done.stdout.strip()) if done.returncode == 0 else None
     return None
 
 
