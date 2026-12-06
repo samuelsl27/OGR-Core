@@ -229,7 +229,7 @@ def ponded_water_level_at(project, x: float) -> Optional[float]:
     # per ponding type: this runs once per slice. v0.2.23 — the rule is
     # ``water_rules.ponded_water_level``, on explicit surfaces.
     best = ponded_water_level(
-        ((wb.btype, wb.polyline) for wb in project.boundaries), x)
+        [(wb.btype, wb.polyline) for wb in project.boundaries], x)
 
     # v0.1.65 — a seepage analysis prescribes its own reservoir. Combined
     # with the drawn surfaces by the same "highest wins" rule the loop
