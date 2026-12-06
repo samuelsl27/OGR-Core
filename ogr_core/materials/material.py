@@ -32,6 +32,22 @@ class PorePressureType(Enum):
     FEM_SEEPAGE = "fem"  # coupled from OGR FEM2D result
 
 
+def unit_weight_for(unit_weight: float, sat_unit_weight: float,
+                    use_sat_unit_weight: bool, below_water: bool) -> float:
+    """The unit weight of a soil at a point, on explicit values.
+
+    The saturated one if the point is below the water surface AND the
+    material opts into it; otherwise the natural one. A material that has
+    not opted in weighs the same under the water: its unused
+    ``sat_unit_weight`` changes nothing. v0.2.23 — out of
+    :meth:`Material.gamma_at`, which calls it, for a program with a model of
+    its own (``ogr_core.hydraulic.water_rules``).
+    """
+    if below_water and use_sat_unit_weight:
+        return sat_unit_weight
+    return unit_weight
+
+
 def _envelope_to_dict(env) -> Optional[dict]:
     """Serialise a drawdown envelope, tagged by which of the two it is."""
     if env is None:
@@ -230,9 +246,8 @@ class Material:
         weight, not the buoyant (submerged) one, so it should always be
         greater than ``unit_weight``.
         """
-        if below_water and self.use_sat_unit_weight:
-            return self.sat_unit_weight
-        return self.unit_weight
+        return unit_weight_for(self.unit_weight, self.sat_unit_weight,
+                               self.use_sat_unit_weight, below_water)
 
     # ------------------------------------------------------------------
     def to_dict(self) -> dict:

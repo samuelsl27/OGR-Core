@@ -232,9 +232,14 @@ def water_table_y_at(project, x: float) -> Optional[float]:
     weight, and the clipping of a pore-pressure grid. Piezometric lines
     are deliberately excluded from both.
     """
-    best: Optional[float] = None
-    for wb in project.boundaries_of(BoundaryType.WATER_TABLE):
-        wy = interp_y_on_polyline(wb.polyline, x)
-        if wy is not None and (best is None or wy > best):
-            best = wy
-    return best
+    # v0.2.23 — the rule is ``water_rules.water_table_level``, on explicit
+    # surfaces; here only the project's boundaries are handed to it.
+    return water_table_level(
+        [(wb.btype, wb.polyline)
+         for wb in project.boundaries_of(BoundaryType.WATER_TABLE)], x)
+
+
+# v0.2.23 — at the bottom, not the top: ``water_rules`` imports
+# ``interp_y_on_polyline`` from this module, which is defined by now. The
+# package ``__init__`` imports this module before ``water_rules``.
+from .water_rules import water_table_level  # noqa: E402

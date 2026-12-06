@@ -22,6 +22,7 @@ import math
 from typing import TYPE_CHECKING, Optional
 
 from ..geometry import BoundaryType, Polyline
+from ..hydraulic.water_rules import band_below_water
 from ..hydraulic.water_surfaces import water_table_y_at
 
 if TYPE_CHECKING:
@@ -147,7 +148,7 @@ def _column_weight(
         mats[i] = below
 
     total = 0.0
-    for (lo, hi), mat, (_mx, y_mid) in zip(bands, mats, mids):
+    for (lo, hi), mat in zip(bands, mats):
         if mat is None:
             # v0.1.143 — a project with no materials at all. This used to
             # weigh the band at 20.0 kN/m3, a number belonging to nothing
@@ -157,8 +158,9 @@ def _column_weight(
             # above refuses such a surface, and kept correct anyway
             # because this function is called from elsewhere.
             continue
-        below_water = wt_y is not None and wt_y > y_mid
-        total += mat.gamma_at(below_water) * (hi - lo) * dx
+        # v0.2.23 — the rule of the band (below the water table by its
+        # midpoint) is ``water_rules.band_below_water``.
+        total += mat.gamma_at(band_below_water(wt_y, lo, hi)) * (hi - lo) * dx
 
     # The layer top: walk up from the bottom band and stop at the first
     # band made of a DIFFERENT material. Identity is compared through the
