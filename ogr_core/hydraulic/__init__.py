@@ -16,6 +16,20 @@ from .water_surfaces import (  # noqa: F401
     water_surfaces,
     water_table_y_at,
 )
+from .water_rules import (  # noqa: F401
+    auto_hu,
+    band_below_water,
+    band_unit_weight,
+    choose_hu,
+    grid_governs,
+    grid_pore_pressure,
+    material_pore_pressure,
+    ponded_depth,
+    ponded_water_level,
+    pore_pressure_for,
+    unit_weight_for,
+    water_table_level,
+)
 from .ponded_water import (  # noqa: F401
     PONDING_BOUNDARY_TYPES,
     ponded_depth_at,

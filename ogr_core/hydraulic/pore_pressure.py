@@ -19,6 +19,12 @@ third of the three differences between the two, the other two living in
 
 All returns are in kPa.
 
+v0.2.23 — the rules are in ``water_rules``, on explicit data and without a
+project, for a program with a model of its own (OGR FEM2D). This module
+FINDS the data in the project — the surface a material is assigned to, the
+soil column over the point, the finite-element field — and hands them to
+those rules, with the same numbers to the last bit.
+
 Author: Samuel Sáez López (UPCT)
 """
 from __future__ import annotations
@@ -27,17 +33,22 @@ import math
 
 from typing import Optional
 
-from ..geometry import Boundary, BoundaryType, Polyline, Vertex
+from ..geometry import Boundary, BoundaryType, Vertex
 from ..materials import Material, PorePressureType
 from ..project import Project
 from ..project.settings import GroundwaterMethod
+from .water_rules import (
+    GAMMA_WATER_DEFAULT,
+    auto_hu,
+    grid_governs,
+    grid_pore_pressure,
+    material_pore_pressure,
+)
 from .water_surfaces import (
     interp_y_on_polyline,
     resolve_water_surface,
     water_table_y_at,
 )
-
-GAMMA_WATER_DEFAULT = 9.81  # kN/m³
 
 #: v0.2.17 (D249 of OGR Slip2D) — the σv of the Ru model, u = ru·σv, is the
 #: weight of the soil column above the point, band by band, as the slice
@@ -71,30 +82,9 @@ _GRID_METHODS = (
 _interp_y_on_polyline = interp_y_on_polyline
 
 
-def _auto_hu_at(polyline: Polyline, x: float) -> float:
-    """Compute the Auto Hu coefficient for a Water Surface at column x.
-
-    Per the reference's water-parameters documentation: Hu = cos²(α),
-    where α is the
-    inclination of the water-surface segment above the slice base.
-    For a horizontal water table α = 0 → Hu = 1.0.
-
-    Returns Hu ∈ [0, 1]. Returns 1.0 if α cannot be determined.
-    """
-    import math
-    pts = polyline.vertices
-    if len(pts) < 2:
-        return 1.0
-    for p1, p2 in zip(pts[:-1], pts[1:]):
-        if (p1.x <= x <= p2.x) or (p2.x <= x <= p1.x):
-            dx = p2.x - p1.x
-            dy = p2.y - p1.y
-            if abs(dx) < 1e-12:
-                return 0.0  # vertical segment, α = 90°
-            alpha = math.atan2(dy, dx)
-            cos_a = math.cos(alpha)
-            return max(0.0, min(1.0, cos_a * cos_a))
-    return 1.0
+# v0.2.23 — the rule is public in ``water_rules`` (asked for by OGR FEM2D).
+# The private name stays for its importers.
+_auto_hu_at = auto_hu
 
 
 def _ru_column_sigma_v(
@@ -179,7 +169,8 @@ def pore_pressure_at(
     if material is None:
         return 0.0
 
-    gamma_w = project.settings.groundwater.pore_fluid_unit_weight
+    gw_settings = project.settings.groundwater
+    gamma_w = gw_settings.pore_fluid_unit_weight
     ppt = material.pore_pressure
 
     # v0.1.23 — Water Pressure Grid (Phase 0 of the groundwater plan).
@@ -196,38 +187,28 @@ def pore_pressure_at(
     # rather than returning zero. A material left at NONE still ends up at
     # u = 0, so the reference behaviour is reproduced without a project
     # that merely changed method losing the water surface it had assigned.
-    _gw_method = project.settings.groundwater.method
-    if (
-        _gw_method in _GRID_METHODS
-        and getattr(project, "water_pressure_grid", None) is not None
-        and getattr(material, "use_grid", True)
-        and ppt not in (PorePressureType.CONSTANT,
-                        PorePressureType.RU_COEFFICIENT)
-    ):
+    #
+    # v0.2.23 — the rule is ``water_rules.grid_governs``; the clipping by
+    # the water table (v0.1.62, the third documented difference between a
+    # water table and a piezometric line), ``water_rules.grid_pore_pressure``.
+    _gw_method = gw_settings.method
+    if _gw_method in _GRID_METHODS:
         # v0.1.202 — the method says what the values are.
         from .water_pressure_grid import value_type_for_method
-        u = project.water_pressure_grid.pore_pressure_at(
-            point.x, point.y, gamma_w, value_type_for_method(_gw_method))
-        if u is None:
-            return 0.0
-        # v0.1.62 — the third documented difference between a water table
-        # and a piezometric line: a WATER TABLE drawn together with a grid
-        # forces u = 0 above itself. Below it the grid governs untouched;
-        # the water table only clips the top, which is what makes it
-        # useful next to an interpolated field that knows nothing about
-        # where the phreatic surface actually is. A piezometric line does
-        # NOT do this — it is a pressure measurement, not a free surface —
-        # so only WATER_TABLE boundaries are consulted here.
-        wt_y = water_table_y_at(project, point.x)
-        if wt_y is not None and point.y > wt_y:
-            return 0.0
-        return u
+        value_type = value_type_for_method(_gw_method)
+        grid = getattr(project, "water_pressure_grid", None)
+        if grid_governs(value_type, grid, getattr(material, "use_grid", True),
+                        ppt):
+            return grid_pore_pressure(grid, point.x, point.y, gamma_w,
+                                      value_type,
+                                      water_table_y_at(project, point.x))
 
     if ppt == PorePressureType.NONE:
         return 0.0
 
     if ppt == PorePressureType.CONSTANT:
-        return max(0.0, material.constant_u)
+        return material_pore_pressure(ppt, point.x, point.y,
+                                      constant_u=material.constant_u)
 
     if ppt == PorePressureType.RU_COEFFICIENT:
         if ground_surface_y is None:
@@ -249,11 +230,13 @@ def pore_pressure_at(
         # ponded water standing above the point, as the reference states
         # for this model. It does NOT include external loads (line,
         # distributed or seismic), which is why the surcharge is absent.
+        # ``water_rules.material_pore_pressure`` adds it.
         from .ponded_water import ponded_depth_at
 
-        sigma_v += gamma_w * ponded_depth_at(project, point.x,
-                                             ground_surface_y)
-        return material.ru * sigma_v
+        return material_pore_pressure(
+            ppt, point.x, point.y, gamma_w=gamma_w, ru=material.ru,
+            sigma_v=sigma_v,
+            ponded_depth=ponded_depth_at(project, point.x, ground_surface_y))
 
     if ppt in (PorePressureType.WATER_TABLE, PorePressureType.PIEZO_LINE):
         # The surface the material was assigned to, falling back to the
@@ -270,40 +253,29 @@ def pore_pressure_at(
         if water_boundary is None:
             return 0.0
 
-        water_y = interp_y_on_polyline(water_boundary.polyline, point.x)
-        if water_y is None:
-            return 0.0
-        h = water_y - point.y
-        if h <= 0:
-            return 0.0  # water below the point → suction → zero
-
-        # v0.1.7 — Hu coefficient (per the reference's water-parameters
-        # documentation).
-        # By default the material's own Hu is used; if Auto Hu is on
-        # at the project level OR the material requests Auto, we
-        # compute Hu = cos²(α), where α is the inclination of the
-        # water-surface segment above the point.
-        gw_settings = project.settings.groundwater
-        use_auto = material.auto_hu or gw_settings.auto_hu
-        if use_auto:
-            hu = _auto_hu_at(water_boundary.polyline, point.x)
-        elif material.hu is not None:
-            hu = float(material.hu)
-        else:
-            hu = gw_settings.default_hu
-
-        hu = max(0.0, min(1.0, hu))
+        # v0.1.7 — Hu coefficient: the material's own, the project's
+        # default, or automatic if the material or the project asks for it
+        # (``water_rules.choose_hu``).
+        #
         # v0.1.69 — the B-bar drawdown excess used to be added here, and
         # this was the wrong place for it in three separate ways. This
         # function knows neither the ground surface above the point (so
         # Δσ_v came out as the gap between the two water surfaces instead
         # of the ponded column actually removed) nor the ponding load (so
         # the reservoir kept loading the slope after being emptied); and
-        # the ``h <= 0`` short circuit above returns before ever reaching
-        # it, so no excess survived above the lower level. It now lives in
+        # the ``h <= 0`` short circuit returns before ever reaching it, so
+        # no excess survived above the lower level. It now lives in
         # ``ogr_slip2d.rapid_drawdown.BBarDrawdownMethod``, which has the
         # slice — and therefore the ground surface — in hand.
-        return gamma_w * hu * h
+        u = material_pore_pressure(
+            ppt, point.x, point.y, gamma_w=gamma_w,
+            surface=water_boundary.polyline, own_hu=material.hu,
+            auto_hu=material.auto_hu, project_auto_hu=gw_settings.auto_hu,
+            default_hu=gw_settings.default_hu)
+        # A surface that stops short of x answers None there. This function
+        # has always answered 0 — the slicer asks
+        # ``water_surfaces.water_surface_defined_at`` for the refusal.
+        return 0.0 if u is None else u
 
     # v0.1.28 — FEM_SEEPAGE: interpolate the pore pressure from the
     # converged seepage field. The result is stored on the project by

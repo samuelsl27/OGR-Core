@@ -25,21 +25,15 @@ from __future__ import annotations
 
 from typing import Optional
 
-from ..geometry import BoundaryType
-from .water_surfaces import interp_y_on_polyline as _interp_y
+from .water_rules import (  # noqa: F401  (PONDING_BOUNDARY_TYPES: re-export)
+    PONDING_BOUNDARY_TYPES,
+    ponded_depth,
+    ponded_water_level,
+)
 
 
-# Boundary types whose polyline defines a free water surface.
-#
-# v0.1.69 — the drawdown line is NOT one of them, and it used to be. It
-# is the reservoir level AFTER the drawdown, so letting it pond alongside
-# the water table and keeping the highest of the two meant the
-# post-drawdown analysis carried the weight of the reservoir it had just
-# emptied. When the drawdown level does pond — and it does, whenever it
-# still stands above the slope — it is because
-# ``drawdown_levels.level_project`` has made it the water table for that
-# stage. One surface states the reservoir at a time.
-PONDING_BOUNDARY_TYPES = (BoundaryType.WATER_TABLE,)
+# Boundary types whose polyline defines a free water surface: the water
+# table only. v0.2.23 — defined, with its reasons, in ``water_rules``.
 
 
 # Groundwater methods whose water level is defined by the seepage
@@ -232,15 +226,10 @@ def ponded_water_level_at(project, x: float) -> Optional[float]:
     there. Returns None when no ponding surface spans ``x``.
     """
     # One pass over the boundaries instead of one ``boundaries_of`` call
-    # per ponding type: this runs once per slice, and each of those calls
-    # built a fresh list only to iterate it once.
-    best: Optional[float] = None
-    for wb in project.boundaries:
-        if wb.btype not in PONDING_BOUNDARY_TYPES:
-            continue
-        wy = _interp_y(wb.polyline, x)
-        if wy is not None and (best is None or wy > best):
-            best = wy
+    # per ponding type: this runs once per slice. v0.2.23 — the rule is
+    # ``water_rules.ponded_water_level``, on explicit surfaces.
+    best = ponded_water_level(
+        ((wb.btype, wb.polyline) for wb in project.boundaries), x)
 
     # v0.1.65 — a seepage analysis prescribes its own reservoir. Combined
     # with the drawn surfaces by the same "highest wins" rule the loop
@@ -255,7 +244,4 @@ def ponded_water_level_at(project, x: float) -> Optional[float]:
 
 def ponded_depth_at(project, x: float, ground_y: float) -> float:
     """Depth of ponded water over the ground at ``x``. Zero if none."""
-    level = ponded_water_level_at(project, x)
-    if level is None:
-        return 0.0
-    return max(0.0, level - ground_y)
+    return ponded_depth(ponded_water_level_at(project, x), ground_y)
