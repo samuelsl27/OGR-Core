@@ -135,6 +135,28 @@ En cada punto se comparan:
 | Qué | Resultado |
 |---|---|
 | `tests/test_water_rules_v0223.py` | 25 de 25 |
-| Suite del núcleo entera, `--jobs 4` (Windows) | PENDIENTE |
+| Suite del núcleo entera, `--jobs 4` (Windows), en `bea109e` | 1306 de 1306, código 0 |
 
-**La regla 8**, en Windows: PENDIENTE.
+**La velocidad**, medida en este PC con `main` y la rama alternadas, cada una el mejor de 7, sobre
+4800 puntos del talud del barrido. Durante la medida corría en la máquina un cálculo del banco de
+Slip2D, así que los números absolutos no valen; la comparación entre las dos sí, porque se midieron
+alternadas. Tiempos en milisegundos para los 4800 puntos:
+
+| Función | `main` | Rama |
+|---|---|---|
+| `_column_weight` | 51,7–52,8 | 52,8–54,1 |
+| `pore_pressure_at`, nivel freático | 5,1 | 6,2 |
+| `pore_pressure_at`, Ru (con su columna) | 63,4–65,5 | 68,6–69,5 |
+| `water_table_y_at` | 4,8–4,9 | 5,4 |
+| `ponded_water_level_at` | 4,5 | 5,3 |
+
+Son llamadas de función de más: unas décimas de microsegundo por llamada, y un 2 % en la columna,
+que es la que domina en el slicer. La duración de la suite de Slip2D no se ha comparado: con la
+máquina compartida, su reloj no vale (regla 8).
+
+**La regla 8**, en Windows:
+
+| Qué | Resultado |
+|---|---|
+| OGR Slip2D `bc56180` (fija `v0.2.21`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla, contra `69192e6` (2026-12-06, terminó a las 16:49) | 7915 casos: 7913 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.23.dev0 … @ 69192e6` y `DEV CORE`. Su árbol estaba limpio antes y después |
+| OGR FEM2D | PENDIENTE: su árbol tiene trabajo sin commit (su parte A de la spec 010) |
