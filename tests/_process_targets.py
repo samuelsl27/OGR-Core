@@ -49,3 +49,15 @@ def spin_at_checkpoints(limit_s: float):
 
 def square(x):
     return x * x
+
+
+def peak_around(nbytes: int):
+    """The worker's ``peak_memory()`` before and after it holds ``nbytes``
+    of written float64 (v0.2.22): what a worker returns with its task."""
+    import numpy as np
+    from ogr_core.processes import peak_memory
+    before = peak_memory()
+    block = np.ones(nbytes // 8)   # written, so committed and resident
+    held = float(block.sum())
+    del block
+    return before, peak_memory(), held

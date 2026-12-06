@@ -62,6 +62,17 @@ Starting a pool of four workers costs about half a second. A calculation
 that shares out several parts opens a :class:`pool_scope`, and the parts
 inside borrow its pool.
 
+**As many workers as the memory holds** (v0.2.22, asked for by OGR FEM2D,
+its spec 009, part D). A share of the processors says nothing of the
+memory: FEM2D's strength reduction on a fine mesh (11 488 six-noded
+triangles) took about 2.3 GB per process, and sixteen of them ran past the
+memory of the machine (``BrokenProcessPool``). A worker returns
+:func:`peak_memory` with its task, and the program cuts the next pool to
+what :func:`available_memory` holds (:func:`workers_for_memory`). With
+``ctypes`` and the standard library only. On Windows the free memory is the
+smaller of the physical memory and the commit charge free, and the peak is
+committed memory (:func:`available_memory`).
+
 Nothing here computes or changes a number: which process runs a task is all
 it decides.
 
@@ -124,6 +135,230 @@ def workers_for_share(percent, cpu_count: Optional[int] = None,
     if maximum is not None:
         count = min(count, max(1, int(maximum)))
     return count
+
+
+# ----------------------------------------------------------------------
+# How much memory (v0.2.22)
+
+def _read_meminfo(text: str) -> Optional[int]:
+    """``MemAvailable`` of a Linux ``/proc/meminfo``, in bytes; None when
+    the text has no such line (kernels before 3.14) or it does not read.
+    The file gives kibibytes whatever the line's unit says."""
+    for line in text.splitlines():
+        if line.startswith("MemAvailable:"):
+            try:
+                return int(line.split()[1]) * 1024
+            except (IndexError, ValueError):
+                return None
+    return None
+
+
+def _read_vm_stat(text: str) -> Optional[int]:
+    """The memory a macOS ``vm_stat`` says is available, in bytes: its free
+    pages plus its inactive ones, by the page size of its first line. None
+    when any of the three is missing. Speculative pages (read ahead from
+    disk, given back when asked) are left out: they would count as free,
+    and leaving them out can only make the count of workers smaller."""
+    import re
+    size = re.search(r"page size of (\d+) bytes", text)
+    if size is None:
+        return None
+    pages = {}
+    for line in text.splitlines():
+        m = re.match(r"\s*Pages (free|inactive):\s*(\d+)\.?\s*$", line)
+        if m:
+            pages[m.group(1)] = int(m.group(2))
+    if set(pages) != {"free", "inactive"}:
+        return None
+    return (pages["free"] + pages["inactive"]) * int(size.group(1))
+
+
+def _windows_memory_status():
+    """``GlobalMemoryStatusEx`` of this machine, a ``MEMORYSTATUSEX``; None
+    when the call fails. A ``WinDLL`` of its own, so that the types set here
+    do not reach ``ctypes.windll``'s, which other code shares."""
+    import ctypes
+    from ctypes import wintypes
+
+    class MEMORYSTATUSEX(ctypes.Structure):
+        _fields_ = [("dwLength", wintypes.DWORD),
+                    ("dwMemoryLoad", wintypes.DWORD),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    call = kernel32.GlobalMemoryStatusEx
+    call.argtypes = [ctypes.POINTER(MEMORYSTATUSEX)]
+    call.restype = wintypes.BOOL
+    status = MEMORYSTATUSEX()
+    status.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+    return status if call(ctypes.byref(status)) else None
+
+
+def available_memory(platform: Optional[str] = None) -> Optional[int]:
+    """The memory free on this machine now for one more process, in bytes;
+    None when it cannot be known. ``platform`` (``sys.platform`` if None)
+    is for the tests.
+
+    * Windows: the smaller of ``ullAvailPhys`` (the physical memory free)
+      and ``ullAvailPageFile`` (the commit charge still free) of
+      ``GlobalMemoryStatusEx``. Windows does not kill a process when the
+      physical memory runs out, it pages; what makes an allocation fail is
+      the commit limit. Memory committed and never written counts against
+      that limit and not against the physical memory: measured on a machine
+      of 32 logical processors, ``import numpy`` and ``import scipy`` commit
+      about 1.5 GB in a process (a buffer per BLAS thread) and put 58 MB in
+      use, and the free commit charge was below the free physical memory
+      (23.2 against 27.0 GB). The smaller one keeps off both: a pool that
+      would page and a pool that would die.
+    * Linux: ``MemAvailable`` of ``/proc/meminfo`` (:func:`_read_meminfo`),
+      which counts the caches the kernel would give back.
+    * macOS: free plus inactive pages of ``vm_stat`` (:func:`_read_vm_stat`).
+
+    It is the memory free while it is asked: the workers of a pool that is
+    alive already hold theirs, and it is not counted here. Ask it before
+    the pool is opened, or count those workers back in.
+    """
+    import subprocess
+    platform = sys.platform if platform is None else platform
+    try:
+        if platform == "win32":
+            status = _windows_memory_status()
+            if status is None:
+                return None
+            return int(min(status.ullAvailPhys, status.ullAvailPageFile))
+        if platform.startswith("linux"):
+            with open("/proc/meminfo", encoding="ascii") as f:
+                return _read_meminfo(f.read())
+        if platform == "darwin":
+            done = subprocess.run(["vm_stat"], capture_output=True,
+                                  text=True, timeout=10)
+            if done.returncode != 0:
+                return None
+            return _read_vm_stat(done.stdout)
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return None
+    return None
+
+
+def _maxrss_bytes(maxrss: int, platform: Optional[str] = None) -> int:
+    """``ru_maxrss`` in bytes: macOS gives bytes, Linux and the BSDs give
+    kibibytes (``getrusage(2)`` of each)."""
+    platform = sys.platform if platform is None else platform
+    return int(maxrss) if platform == "darwin" else int(maxrss) * 1024
+
+
+def _windows_peak_pagefile() -> Optional[int]:
+    """``PeakPagefileUsage`` of this process (``GetProcessMemoryInfo``), in
+    bytes; None when the call fails."""
+    import ctypes
+    from ctypes import wintypes
+
+    class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t)]
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    psapi = ctypes.WinDLL("psapi")
+    current = kernel32.GetCurrentProcess
+    current.argtypes = []
+    current.restype = wintypes.HANDLE
+    call = psapi.GetProcessMemoryInfo
+    call.argtypes = [wintypes.HANDLE,
+                     ctypes.POINTER(PROCESS_MEMORY_COUNTERS), wintypes.DWORD]
+    call.restype = wintypes.BOOL
+    counters = PROCESS_MEMORY_COUNTERS()
+    counters.cb = ctypes.sizeof(PROCESS_MEMORY_COUNTERS)
+    if not call(current(), ctypes.byref(counters), counters.cb):
+        return None
+    return int(counters.PeakPagefileUsage)
+
+
+def peak_memory() -> Optional[int]:
+    """The most memory this process has held, in bytes; None when it cannot
+    be known. A pool's worker returns it with its task, so that the parent
+    learns what one task costs.
+
+    * Windows: ``PeakPagefileUsage`` of ``GetProcessMemoryInfo``, the peak
+      of the private memory the process committed, written or not: the
+      measure :func:`available_memory` compares with the commit charge.
+      It counts the buffers of every BLAS thread (about 1.5 GB with NumPy
+      and SciPy on 32 logical processors, about 40 MB with
+      ``OPENBLAS_NUM_THREADS=1``).
+    * Unix: ``ru_maxrss`` of ``resource.getrusage``, the peak of its
+      resident memory.
+
+    The two are not the same measure, and both are the peak over the whole
+    life of the process, not over one task: a worker that has run several
+    tasks gives the largest of them, and one that ran a big task gives it
+    after a small one. For sizing a pool that errs on the safe side.
+    """
+    try:
+        if sys.platform == "win32":
+            return _windows_peak_pagefile()
+        import resource
+        usage = resource.getrusage(resource.RUSAGE_SELF)
+        return _maxrss_bytes(usage.ru_maxrss)
+    except (OSError, ValueError, AttributeError, ImportError):
+        return None
+
+
+def workers_for_memory(workers, per_worker_bytes, reserve=0.2,
+                       available: Optional[int] = None) -> int:
+    """``workers`` (what :func:`workers_for_share` gives) cut to as many as
+    fit in the free memory, each taking ``per_worker_bytes``, once a share
+    ``reserve`` of that memory is kept back. Never below one.
+
+    * ``available`` is the free memory in bytes; None asks
+      :func:`available_memory`. When it cannot be known (None, or not a
+      finite number), ``workers`` is returned as it came: a count that
+      cannot be checked is not cut.
+    * A ``per_worker_bytes`` that is not a finite number above zero cuts
+      nothing either (the program has not measured a task yet).
+    * ``reserve`` is clamped to 0–1; one that is not a finite number reads
+      as the 0.2 default. At 1 nothing fits, and the count is one.
+    * ``workers`` below one, or not a number, reads as one.
+    """
+    import math
+    try:
+        count = max(1, int(workers))
+    except (TypeError, ValueError, OverflowError):
+        count = 1
+    try:
+        per = float(per_worker_bytes)
+    except (TypeError, ValueError):
+        return count
+    if not math.isfinite(per) or per <= 0:
+        return count
+    try:
+        keep = float(reserve)
+    except (TypeError, ValueError):
+        keep = 0.2
+    if not math.isfinite(keep):
+        keep = 0.2
+    keep = max(0.0, min(1.0, keep))
+    free = available_memory() if available is None else available
+    try:
+        free = float(free)
+    except (TypeError, ValueError):
+        return count
+    if not math.isfinite(free):
+        return count
+    fit = int(max(0.0, free) * (1.0 - keep) // per)
+    return max(1, min(count, fit))
 
 
 # ----------------------------------------------------------------------
