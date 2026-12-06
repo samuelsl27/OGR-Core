@@ -136,6 +136,7 @@ En cada punto se comparan:
 |---|---|
 | `tests/test_water_rules_v0223.py` | 25 de 25 |
 | Suite del núcleo entera, `--jobs 4` (Windows), en `bea109e` | 1306 de 1306, código 0 |
+| Suite del núcleo entera, `--jobs 4` (Windows), con el número 0.2.23 y este changelog | 1306 de 1306, código 0 |
 
 **La velocidad**, medida en este PC con `main` y la rama alternadas, cada una el mejor de 7, sobre
 4800 puntos del talud del barrido. Durante la medida corría en la máquina un cálculo del banco de
@@ -159,4 +160,7 @@ máquina compartida, su reloj no vale (regla 8).
 | Qué | Resultado |
 |---|---|
 | OGR Slip2D `bc56180` (fija `v0.2.21`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla, contra `69192e6` (2026-12-06, terminó a las 16:49) | 7915 casos: 7913 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.23.dev0 … @ 69192e6` y `DEV CORE`. Su árbol estaba limpio antes y después |
-| OGR FEM2D | PENDIENTE: su árbol tiene trabajo sin commit (su parte A de la spec 010) |
+| OGR FEM2D `a238652` (fija `v0.2.22`) **entera**, con `--jobs 8` (su `AGENTS.md`), `--dev-core` y fuera de pantalla, contra `a353e1a` (2026-12-06, terminó a las 17:13). Su sesión dejó el árbol limpio y en pausa | 1365 de 1365, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.23.dev0 … @ a353e1a` y `DEV CORE`. Su árbol estaba limpio antes y después |
+
+`a353e1a` tiene el `ogr_core` de esta versión. Los commits que lo siguen solo cambian el número de
+versión, este changelog y `docs/consumidores.md`.
