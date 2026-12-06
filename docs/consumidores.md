@@ -34,6 +34,7 @@ están en curso y para quién, y cómo se pide y se adopta un cambio. Las reglas
 
 | Cambio | Para quién | Estado |
 |---|---|---|
+| Las reglas del agua sin proyecto (`ogr_core.hydraulic.water_rules`): u en un punto con datos explícitos, Hu automática pública, los niveles que embalsan y el peso de una banda | OGR FEM2D (su spec 010, D2; la necesita su parte B, v0.0.32) | En la rama `agua-sin-proyecto`, para la v0.2.23. Slip2D no cambia: mismos bits |
 | Una sola regla para «el núcleo no está copiado en el árbol del programa» | Los dos | Sin decidir. Hoy cada programa tiene la suya en un test, y no dicen lo mismo |
 | Un solo test de las acciones de la CI (el suelo de cada acción) | Los dos | Sin decidir. Hoy está copiado en los tres repositorios, cada copia con su lista |
 | El lector DXF cuenta `skipped` por capa (en `DxfLayer`, como `entity_counts`), y no solo en todo el dibujo | OGR FEM2D | Sin pedir: no bloquea nada. FEM2D lo usaría para decir de qué capa viene cada entidad que el lector deja fuera (su nota del 2026-11-24 sobre la v0.2.8) |
