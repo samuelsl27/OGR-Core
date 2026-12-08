@@ -40,6 +40,31 @@ Dirichlet conditions are applied by elimination (row/column zeroing with
 the known value carried to the right-hand side), which preserves the
 symmetry of the reduced system.
 
+Axisymmetric flow (v0.2.24)
+---------------------------
+``axisymmetric=True`` solves the same equation in cylindrical coordinates
+about the axis x = 0, with r = x and every integral taken per radian
+(the plane solve is per metre out of the plane):
+
+    (1/r) d/dr (r K_rr dH/dr) + d/dy (K_yy dH/dy) = 0
+
+The Galerkin weak form is the plane one with the factor r in every
+integral, dV = r dr dy dtheta, per radian (Zienkiewicz, Taylor & Zhu
+2013, *The Finite Element Method: Its Basis and Fundamentals*, 7th ed.,
+on axisymmetric field problems), so for a T3, whose gradients are
+constant,
+
+    Ke_ij = r_c A (grad Ni)^T K (grad Nj),       r_c the centroid's x,
+
+which is exact (the integral of r over a triangle is r_c A); an
+infiltration q over a side a-b of length L gives the nodes the integral
+of N_i q r ds, q L (2 r_a + r_b)/6 and q L (r_a + 2 r_b)/6; the lumped
+storage of a node is the row sum of the consistent mass, the integral of
+N_i r dA = A (2 r_i + r_j + r_k)/12; and a section's discharge is the
+integral of (v.n) r ds. Nodal flows and reactions are per radian, as
+the assembly gives them, and velocities and gradients do not change. A
+node at x < 0 is refused (``ValueError``): there is no negative radius.
+
 Author: Samuel Sáez López (UPCT)
 """
 from __future__ import annotations
@@ -96,6 +121,27 @@ def _element_matrix(dNdx, dNdy, area, kxx, kyy, kxy) -> list:
     return [area * (dNdx[i] * (kxx * dNdx[j] + kxy * dNdy[j])
                     + dNdy[i] * (kxy * dNdx[j] + kyy * dNdy[j]))
             for i in range(3) for j in range(3)]
+
+
+def _centroid_radius(mesh, e) -> float:
+    """The radius of a T3's centroid in an axisymmetric solve, r = x
+    (v0.2.24): the mean of its nodes' x, which the integral of r over
+    the triangle divides by its area."""
+    nodes = mesh.nodes
+    a, b, c = e.nodes
+    return (nodes[a].x + nodes[b].x + nodes[c].x) / 3.0
+
+
+def _check_radii(mesh) -> None:
+    """Refuse a mesh with a node at x < 0 for an axisymmetric solve
+    (v0.2.24): x is the radius, and the weights of a negative one would
+    turn the conductivity of its elements negative without a word."""
+    for nd in mesh.nodes:
+        if nd.x < 0.0:
+            raise ValueError(
+                f"axisymmetric seepage takes x as the radius: node {nd.id} "
+                f"is at x = {nd.x!r} < 0. Put the axis at x = 0 and the "
+                f"model on its right.")
 
 
 _PACK_TENSOR = struct.Struct("<3d").pack
@@ -219,7 +265,8 @@ class SeepageSolver:
 
     def __init__(self, mesh, materials: Optional[dict] = None,
                  gamma_w: float = 9.81,
-                 default_props: Optional[HydraulicProperties] = None) -> None:
+                 default_props: Optional[HydraulicProperties] = None,
+                 axisymmetric: bool = False) -> None:
         """
         Args:
             mesh: an ``ogr_core.fem.Mesh``.
@@ -227,6 +274,10 @@ class SeepageSolver:
                 Elements with an unmapped material use ``default_props``.
             gamma_w: unit weight of water (for pore pressure output).
             default_props: fallback properties.
+            axisymmetric: solve about the axis x = 0, with r = x and
+                every flow per radian (v0.2.24; the module's docstring).
+                False, the default, is the plane solve per metre, the
+                arithmetic it always was.
         """
         self.mesh = mesh
         self.materials = materials or {}
@@ -234,6 +285,28 @@ class SeepageSolver:
         self.default_props = default_props or HydraulicProperties()
         self._degenerate: Optional[int] = None
         self._unmapped: Optional[int] = None
+        self._axisymmetric = bool(axisymmetric)
+
+    @property
+    def axisymmetric(self) -> bool:
+        """Whether this solver integrates with the weight r = x, per radian
+        (v0.2.24). Changing it forgets the matrices, the lumped mass and the
+        eliminated system kept for the other one."""
+        return self._axisymmetric
+
+    @axisymmetric.setter
+    def axisymmetric(self, value) -> None:
+        value = bool(value)
+        if value != self._axisymmetric:
+            for kept in ("_k0_cache", "_mass_cache", "_step_system"):
+                self.__dict__.pop(kept, None)
+        self._axisymmetric = value
+
+    def _note_axisymmetric(self, res: SeepageResult) -> None:
+        """v0.2.24 -- an axisymmetric result says so: its reactions, flows
+        and discharges are per radian. A plane result gets no note."""
+        if self._axisymmetric:
+            res.notes["axisymmetric"] = True
 
     # ------------------------------------------------------------------
     def _note_degenerate(self, res: SeepageResult) -> None:
@@ -334,10 +407,16 @@ class SeepageSolver:
             if b.bc_type == BCType.NODAL_FLOW:
                 q[b.node_id] += b.value
 
-        # Neumann: infiltration over segments → consistent load q*L/2
+        # Neumann: infiltration over segments → consistent load q*L/2;
+        # axisymmetric (v0.2.24), the integral of N_i q r ds over the side
         for s in bcs.segments:
             na, nb = self.mesh.nodes[s.node_a], self.mesh.nodes[s.node_b]
             L = math.hypot(nb.x - na.x, nb.y - na.y)
+            if self._axisymmetric:
+                sixth = s.q * L / 6.0
+                q[s.node_a] += sixth * (2.0 * na.x + nb.x)
+                q[s.node_b] += sixth * (na.x + 2.0 * nb.x)
+                continue
             half = 0.5 * s.q * L
             q[s.node_a] += half
             q[s.node_b] += half
@@ -366,6 +445,9 @@ class SeepageSolver:
         it raised — keeping what :meth:`_element_matrices` serves next."""
         mesh = self.mesh
         stamp = _mesh_stamp(mesh)
+        axisymmetric = self._axisymmetric
+        if axisymmetric:
+            _check_radii(mesh)
         rows: list[int] = []
         cols: list[int] = []
         vals: list[float] = []
@@ -375,6 +457,10 @@ class SeepageSolver:
             if g is None:
                 continue
             dNdx, dNdy, area = g
+            if axisymmetric:
+                # v0.2.24: the integral of r over the T3 is r_c A, and the
+                # kept "area" of the element is that weight from here on
+                area = _centroid_radius(mesh, e) * area
             kxx, kyy, kxy = self.props_for(e).conductivity_tensor()
             bits = _tensor_bits(kxx, kyy, kxy)
             if kr is not None:
@@ -436,6 +522,7 @@ class SeepageSolver:
         # makes the system singular, and that failure needs this reason
         self._note_degenerate(res)
         self._note_default_props(res)
+        self._note_axisymmetric(res)
 
         fixed = self._dirichlet_values(bcs)
         if extra_dirichlet:
@@ -581,6 +668,10 @@ class SeepageSolver:
         Uses mid-point sampling of the element velocity field along the
         section, which is exact for the piecewise-constant T3 velocity as
         long as the sampling resolves the elements crossed.
+
+        Axisymmetric (v0.2.24): the integral of (v.n) r ds, per radian,
+        with r the x of each sample; the mid-point rule is exact for it
+        too, r being linear along the section.
         """
         if not result.ok:
             return float("nan")
@@ -599,7 +690,10 @@ class SeepageSolver:
             if el is None:
                 continue
             vx, vy = result.velocity[el.id]
-            total += (vx * nx + vy * ny) * ds
+            if self._axisymmetric:
+                total += (vx * nx + vy * ny) * px * ds
+            else:
+                total += (vx * nx + vy * ny) * ds
         return total
 
 
@@ -897,6 +991,9 @@ class _NewtonSystem:
             if g is None:
                 continue
             dNdx, dNdy, area = g
+            if solver.axisymmetric:
+                # v0.2.24: the weight of ``SeepageSolver.assemble``
+                area = _centroid_radius(mesh, e) * area
             kxx, kyy, kxy = solver.props_for(e).conductivity_tensor()
             ke = [[area * (dNdx[i] * (kxx * dNdx[j] + kxy * dNdy[j])
                            + dNdy[i] * (kxy * dNdx[j] + kyy * dNdy[j]))
@@ -2419,6 +2516,10 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
         """Row-summed (lumped) mass matrix: for a T3 each node receives
         one third of every element area it belongs to.
 
+        Axisymmetric (v0.2.24): the row sum of the consistent mass weighted
+        with r, the integral of N_i r over the element, A (2 r_i + r_j +
+        r_k)/12 (with the integral of N_i N_j, A (1 + delta_ij)/12).
+
         v0.1.394 (V15 of the compute audit) -- kept per solver while the
         mesh fits its stamp (:func:`_mesh_stamp`), and handed out as a new
         list: every step summed it again (bank 05/015: 840 times for two
@@ -2429,6 +2530,15 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
             return list(kept[1])
         stamp = _mesh_stamp(mesh)
         m = [0.0] * mesh.node_count
+        if self._axisymmetric:
+            _check_radii(mesh)
+            for e in mesh.elements:
+                a12 = e.area(mesh) / 12.0
+                r_sum = sum(mesh.nodes[nid].x for nid in e.nodes)
+                for nid in e.nodes:
+                    m[nid] += a12 * (mesh.nodes[nid].x + r_sum)
+            self._mass_cache = (stamp, list(m))
+            return m
         for e in mesh.elements:
             a3 = e.area(mesh) / 3.0
             for nid in e.nodes:
@@ -2700,6 +2810,7 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
         res.converged = True
         self._note_degenerate(res)
         self._note_default_props(res)
+        self._note_axisymmetric(res)
         return res
 
     # ------------------------------------------------------------------
@@ -2804,6 +2915,7 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
                                      for p in res.pressure_head]
                 res.gamma_w = self.gamma_w   # a zero-span stage still has
                 res.converged = True         # to survive a save
+                self._note_axisymmetric(res)     # v0.2.24
                 if steady is not None and not advanced:
                     # v0.1.270 (D268): this stage is the steady field
                     res.converged = bool(steady.converged)
