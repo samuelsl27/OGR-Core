@@ -135,11 +135,11 @@ comprobación de la opción, que no toca ningún número.
 | Qué | Resultado |
 |---|---|
 | `tests/test_seepage_axisymmetric_v0224.py` | 22 de 22 |
-| Suite del núcleo entera, `--jobs 4` (Windows) | PENDIENTE |
+| Suite del núcleo entera, `--jobs 4` (Windows), con el código de `c56a4f2` | 1328 de 1328, código 0 |
 
 **La regla 8**, en Windows:
 
 | Qué | Resultado |
 |---|---|
-| OGR Slip2D | PENDIENTE |
-| OGR FEM2D | PENDIENTE |
+| OGR Slip2D `3b76380` (fija `v0.2.21`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla, contra `c56a4f2` (2026-12-08, terminó a las 19:29) | 7934 casos: 7932 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.24.dev0 … @ c56a4f2` y `DEV CORE`. Su árbol estaba limpio antes y después |
+| OGR FEM2D | PENDIENTE: a las 19:30 su sesión corría su propia suite (`--jobs 8`, desde un worktree) con el árbol a medio cambiar (spec 017). Dos corridas del mismo programa a la vez, no (regla 8) |
