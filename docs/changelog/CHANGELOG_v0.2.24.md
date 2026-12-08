@@ -142,4 +142,4 @@ comprobación de la opción, que no toca ningún número.
 | Qué | Resultado |
 |---|---|
 | OGR Slip2D `3b76380` (fija `v0.2.21`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla, contra `c56a4f2` (2026-12-08, terminó a las 19:29) | 7934 casos: 7932 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.24.dev0 … @ c56a4f2` y `DEV CORE`. Su árbol estaba limpio antes y después |
-| OGR FEM2D | PENDIENTE: a las 19:30 su sesión corría su propia suite (`--jobs 8`, desde un worktree) con el árbol a medio cambiar (spec 017). Dos corridas del mismo programa a la vez, no (regla 8) |
+| OGR FEM2D `978b6ff` (fija `v0.2.23`) **entera**, con `--jobs 8`, `--dev-core` y fuera de pantalla, contra `44f49ae` (el código de `c56a4f2` más este changelog; 2026-12-08, terminó a las 21:12) | 1854 casos: 1854 pasan, 0 fallos, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.24.dev0 … @ 44f49ae` y `DEV CORE`. Su árbol estaba limpio antes y después |
