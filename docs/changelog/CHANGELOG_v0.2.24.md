@@ -136,6 +136,7 @@ comprobación de la opción, que no toca ningún número.
 |---|---|
 | `tests/test_seepage_axisymmetric_v0224.py` | 22 de 22 |
 | Suite del núcleo entera, `--jobs 4` (Windows), con el código de `c56a4f2` | 1328 de 1328, código 0 |
+| Suite del núcleo entera, `--jobs 4` (Windows), con el número 0.2.24 y este changelog | 1328 de 1328, código 0 |
 
 **La regla 8**, en Windows:
 
@@ -143,3 +144,6 @@ comprobación de la opción, que no toca ningún número.
 |---|---|
 | OGR Slip2D `3b76380` (fija `v0.2.21`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla, contra `c56a4f2` (2026-12-08, terminó a las 19:29) | 7934 casos: 7932 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.24.dev0 … @ c56a4f2` y `DEV CORE`. Su árbol estaba limpio antes y después |
 | OGR FEM2D `978b6ff` (fija `v0.2.23`) **entera**, con `--jobs 8`, `--dev-core` y fuera de pantalla, contra `44f49ae` (el código de `c56a4f2` más este changelog; 2026-12-08, terminó a las 21:12) | 1854 casos: 1854 pasan, 0 fallos, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.24.dev0 … @ 44f49ae` y `DEV CORE`. Su árbol estaba limpio antes y después |
+
+`c56a4f2` tiene el `ogr_core` de esta versión. Los commits que lo siguen solo cambian el número de
+versión y este changelog.
