@@ -82,10 +82,14 @@ no depende del arreglo.
 |---|---|
 | `tests/test_streamlines_scale_v0225.py` | 7 de 7 |
 | Suite del núcleo entera, `--jobs 4` (Windows), con el arreglo | 1335 de 1335, código 0 |
+| Suite del núcleo entera, `--jobs 4` (Windows), con el número 0.2.25 y este changelog | 1335 de 1335, código 0 |
 
 Los programas, con su comando de publicar y `--dev-core`, contra `87b23a9` (regla 8):
 
 | Qué | Resultado |
 |---|---|
 | OGR Slip2D `9b07117` (fija `v0.2.21`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla (2026-12-09) | 7934 casos: 7932 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.25.dev0 … @ 87b23a9` y `DEV CORE`. Su árbol estaba limpio antes y después |
-| OGR FEM2D | PENDIENTE. La corrida de las 06:00 contra `87b23a9` (1855 casos, 1854 pasan) no vale: empezó con su árbol limpio en `5441492`, pero su sesión hizo dos commits mientras corría (`b697fd0` y `bc7722e`, la spec 018) y dejó cambios sin commit. El único fallo, `test_pending_cases_are_exactly_those_without_a_mesh: 042-columna-no-saturada-gardner`, es el caso 042 que ese commit añadió a mitad de la corrida |
+| OGR FEM2D, empezada en `5441492` (fija `v0.2.24`), **entera**, con `--jobs 8`, `--dev-core` y fuera de pantalla (2026-12-09, terminó a las 06:34) | 1855 casos: 1854 pasan, 1 fallo, ninguna fuga. La cabecera dice `shared: ogr_core 0.2.25.dev0 … @ 87b23a9` y `DEV CORE`. Su sesión hizo dos commits mientras corría (`b697fd0` y `bc7722e`, la spec 018) y dejó cambios sin commit. El único fallo, `test_pending_cases_are_exactly_those_without_a_mesh: 042-columna-no-saturada-gardner`, es el caso 042 que `bc7722e` añadió a mitad de la corrida, y no toca el núcleo. **La propietaria dio la corrida por buena** el 2026-12-09 |
+
+`87b23a9` tiene el `ogr_core` de esta versión. Los commits que lo siguen solo cambian el número de
+versión y este changelog.
