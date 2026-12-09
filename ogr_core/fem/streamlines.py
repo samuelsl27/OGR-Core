@@ -83,11 +83,25 @@ def _entered(mesh, by_id, point, direction, candidates, size):
 
 def _exit(coords, point, v, entry_edge, eps):
     """Where the ray ``point + t*v`` leaves the triangle ``coords``: the
-    smallest t > eps over the edges other than ``entry_edge`` (an index
-    0..2), as ``(t, edge_index, s)`` with ``s`` the place along the edge
-    (0 at its first node, 1 at its second), or None."""
+    smallest t, over the edges other than ``entry_edge`` (an index 0..2),
+    whose point lies more than ``eps`` (a LENGTH) along the ray, as
+    ``(t, edge_index, s)`` with ``s`` the place along the edge (0 at its
+    first node, 1 at its second), or None.
+
+    v0.2.25 -- ``t`` is a time (``v`` is a velocity) and ``eps`` a length,
+    so the test is on the distance ``t*|v|``. It used to compare ``t``
+    with ``eps`` itself, which made the line depend on the scale of the
+    field: with the velocities of a real soil (|v| ~ 3e-6 m/s) the edge
+    the ray had just come in by, a rounding away, lay at t ~ 1e-10 > eps,
+    and the line went back out through it (a uniform field's line bent
+    by 0.38 m and stopped halfway; reported by OGR FEM2D, its spec 017).
+    The streamlines of c*v are those of v, for any c > 0."""
     px, py = point
     vx, vy = v
+    speed = math.hypot(vx, vy)
+    if speed <= 0.0:
+        return None
+    t_min = eps / speed
     best = None
     for k in range(3):
         if k == entry_edge:
@@ -100,7 +114,7 @@ def _exit(coords, point, v, entry_edge, eps):
         # point + t v = a + s e
         t = ((ax - px) * ey - (ay - py) * ex) / denom
         s = ((ax - px) * vy - (ay - py) * vx) / denom
-        if t > eps and -1e-9 <= s <= 1.0 + 1e-9:
+        if t > t_min and -1e-9 <= s <= 1.0 + 1e-9:
             if best is None or t < best[0]:
                 best = (t, k, s)
     return best
