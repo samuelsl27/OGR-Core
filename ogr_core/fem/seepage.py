@@ -298,7 +298,8 @@ class SeepageSolver:
     def axisymmetric(self, value) -> None:
         value = bool(value)
         if value != self._axisymmetric:
-            for kept in ("_k0_cache", "_mass_cache", "_step_system"):
+            for kept in ("_k0_cache", "_mass_cache", "_step_system",
+                         "_weight_cache"):
                 self.__dict__.pop(kept, None)
         self._axisymmetric = value
 
@@ -2457,7 +2458,11 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
     Storage coefficient per node: the specific moisture capacity
     C = d(theta)/dh in the unsaturated zone, and the elastic specific
     storage Ss below the water table (where d(theta)/dh = 0 and the
-    system would otherwise be singular in time).
+    system would otherwise be singular in time). Lumped per element
+    (v0.2.26): a node's storage is the sum over its elements of the
+    element's share of the lumped mass times that element's own
+    coefficient at the node's pressure head, and so is its stored water
+    (:meth:`_node_storage`).
 
     Seepage faces keep working exactly as in Phase 3: the nodal switching
     is applied inside every time step.
@@ -2546,16 +2551,74 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
         self._mass_cache = (stamp, list(m))
         return m
 
-    def _node_props(self):
-        """Hydraulic properties per node, averaged over the elements
-        sharing it (properties are defined per material/element)."""
-        out: list = [None] * self.mesh.node_count
-        for e in self.mesh.elements:
-            p = self.props_for(e)
-            for nid in e.nodes:
-                if out[nid] is None:
-                    out[nid] = p
+    def _element_weights(self) -> list:
+        """Each element's share of the lumped mass at each of its nodes,
+        in the order of ``element.nodes``: A/3 in the plane, A (2 r_i + r_j
+        + r_k)/12 axisymmetric -- the very terms :meth:`_lumped_mass` sums,
+        written with the same expressions. Kept per solver while the mesh
+        fits its stamp, as the lumped mass is (v0.2.26)."""
+        mesh = self.mesh
+        kept = getattr(self, "_weight_cache", None)
+        if kept is not None and _stamp_fits(kept[0], mesh):
+            return kept[1]
+        stamp = _mesh_stamp(mesh)
+        out = []
+        if self._axisymmetric:
+            _check_radii(mesh)
+            for e in mesh.elements:
+                a12 = e.area(mesh) / 12.0
+                r_sum = sum(mesh.nodes[nid].x for nid in e.nodes)
+                out.append(tuple(a12 * (mesh.nodes[nid].x + r_sum)
+                                 for nid in e.nodes))
+        else:
+            for e in mesh.elements:
+                a3 = e.area(mesh) / 3.0
+                out.append(tuple(a3 for _nid in e.nodes))
+        self._weight_cache = (stamp, out)
         return out
+
+    def _node_storage(self) -> list:
+        """The storage of each node, lumped per element (v0.2.26): a tuple
+        of ``(properties, weight)`` pairs, one per set of properties among
+        the node's elements in the order they first appear (two materials
+        with EQUAL properties are one: their storage is the same function,
+        and so a project whose materials share their hydraulics, each with
+        its own copy, sums as one material does), ``weight`` the sum
+        of those elements' shares of the lumped mass
+        (:meth:`_element_weights`). A node's storage coefficient is then
+        ``sum(w * p.storage_at(P))`` and its stored water ``sum(w *
+        p.storage_content(P))``: on a T3 with linear P, the integral of
+        each element's own W over the element, lumped to its nodes. A node
+        no element holds gets ``()``.
+
+        Until v0.2.25 a node took the properties of the FIRST element that
+        holds it (``_node_props``, whose docstring said "averaged") and
+        multiplied them by its whole lumped mass: at a node between two
+        materials, m_i C(first) instead of sum_e (A_e/3) C_e(P_i), and the
+        stored water likewise (found by OGR FEM2D, its spec 018: the
+        two-layer consolidation of its case 044). A node of one material
+        gets one pair whose weight is summed over the same elements in the
+        same order as :meth:`_lumped_mass`, so it is that node's lumped
+        mass to the bit, and the step does with it what it did before.
+        :meth:`_auto_time_steps` already read the properties per element
+        and is unchanged."""
+        mesh = self.mesh
+        weights = self._element_weights()
+        groups: list = [None] * mesh.node_count
+        for e, ws in zip(mesh.elements, weights):
+            p = self.props_for(e)
+            for nid, w in zip(e.nodes, ws):
+                g = groups[nid]
+                if g is None:
+                    groups[nid] = [[p, w]]
+                    continue
+                for pair in g:
+                    if pair[0] is p or pair[0] == p:
+                        pair[1] += w
+                        break
+                else:
+                    g.append([p, w])
+        return [tuple((p, w) for p, w in g) if g else () for g in groups]
 
     # ------------------------------------------------------------------
     def step(self, bcs: SeepageBoundaryConditions, H_old: list,
@@ -2611,20 +2674,20 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
         its element fluxes (v0.1.392, V13): ``solve_transient`` publishes the
         last step of each stage only, and completes that one."""
         n = self.mesh.node_count
-        mass = self._lumped_mass()
-        nprops = self._node_props()
+        storage = self._node_storage()
         ys = [nd.y for nd in self.mesh.nodes]
 
-        # Generalised stored-water content at the previous time level.
+        # Generalised stored-water content at the previous time level, one
+        # per material of the node (v0.2.26, :meth:`_node_storage`).
         # Using storage_content (not water_content) is what keeps the
         # ELASTIC storage alive in the saturated zone, where theta is
         # constant and the plain mixed form would degenerate to the
         # steady-state equation.
         theta_old = []
         for i in range(n):
-            p = nprops[i]
-            theta_old.append(p.storage_content(H_old[i] - ys[i])
-                             if p else 0.0)
+            ph_old = H_old[i] - ys[i]
+            theta_old.append(tuple(p.storage_content(ph_old)
+                                   for p, _w in storage[i]))
 
         active = set(active or ())
         unknown = sorted({b.node_id for b in bcs.nodes
@@ -2646,16 +2709,28 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
             extra_q = [0.0] * n
             diag = [0.0] * n
             for i in range(n):
-                p = nprops[i]
-                if p is None:
+                g = storage[i]
+                if not g:
                     continue
                 ph = H[i] - ys[i]
-                cap = p.storage_at(ph)
-                coef = mass[i] * cap / dt
+                if len(g) == 1:
+                    # one material: the operations of v0.2.25, to the bit
+                    p, w = g[0]
+                    cap = p.storage_at(ph)
+                    coef = w * cap / dt
+                    diag[i] = coef
+                    theta_m = p.storage_content(ph)
+                    extra_q[i] = (coef * H[i]
+                                  - w * (theta_m - theta_old[i][0]) / dt)
+                    continue
+                c_sum = 0.0
+                d_sum = 0.0
+                for (p, w), t_old in zip(g, theta_old[i]):
+                    c_sum += w * p.storage_at(ph)
+                    d_sum += w * (p.storage_content(ph) - t_old)
+                coef = c_sum / dt
                 diag[i] = coef
-                theta_m = p.storage_content(ph)
-                extra_q[i] = (coef * H[i]
-                              - mass[i] * (theta_m - theta_old[i]) / dt)
+                extra_q[i] = coef * H[i] - d_sum / dt
 
             extra_dirichlet = {nid: ys[nid] for nid in active}
             # v0.1.392 (V13) -- without element fluxes: the loop reads heads
@@ -2816,15 +2891,27 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
     # ------------------------------------------------------------------
     def stored_water(self, H: list) -> float:
         """Total water volume stored in the domain for a head field —
-        used to verify the global mass balance."""
-        nprops = self._node_props()
-        mass = self._lumped_mass()
+        used to verify the global mass balance.
+
+        v0.2.26 -- each node's water summed per material of its elements
+        (:meth:`_node_storage`), with the storage the step integrates: in
+        the plane and saturated it is the integral of W over the mesh, and
+        its change over a step is dt times the net inflow."""
+        storage = self._node_storage()
         total = 0.0
         for i, nd in enumerate(self.mesh.nodes):
-            p = nprops[i]
-            if p is None:
+            g = storage[i]
+            if not g:
                 continue
-            total += mass[i] * p.storage_content(H[i] - nd.y)
+            ph = H[i] - nd.y
+            if len(g) == 1:
+                p, w = g[0]
+                total += w * p.storage_content(ph)
+                continue
+            part = 0.0
+            for p, w in g:
+                part += w * p.storage_content(ph)
+            total += part
         return total
 
     # ------------------------------------------------------------------
