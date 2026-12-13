@@ -1420,6 +1420,31 @@ class AdvancedSettings:
     # above is here for the same reason. On by default, as documented.
     pso_enhanced: bool = True
 
+    # OGR Core 0.2.27 (D536 of OGR Slip2D, the owner's decision of
+    # 2026-12-13) -- a slice base whose shear strength would come out
+    # NEGATIVE, c + sigma' tan(phi) < 0 with the base in tension, is
+    # computed with zero strength: tau = max(0, c + sigma' tan(phi)). While
+    # c + sigma' tan(phi) stays positive the cohesion is kept although
+    # sigma' < 0. False computes with the negative strength, as Slip2D did
+    # up to its 0.1.559.
+    #
+    # The reference applies the same rule behind an option that is on by
+    # default; the rule was read off its result files. Without it, Corps of
+    # Engineers #2 on Slip2D's problem 51 is 1.72 % low; with it, +0.003 %
+    # (Slip2D's D485). The setting exists so a project can be compared with
+    # a program that does not apply it.
+    #
+    # THE CORE DOES NOT APPLY IT: each limit-equilibrium method of the
+    # program reads it (in Slip2D, ``ogr_slip2d.methods.base``), and the
+    # test that shows it moves the number lives there (rule 7).
+    #
+    # Here and not in ``MethodsSettings``, whatever page shows it:
+    # ``MethodsSettings(**data)`` raises on an unknown key, so a file saved
+    # with ``methods.zero_strength_in_tension`` would not open in a program
+    # pinned to an older core, while ``from_dict`` below drops unknown keys.
+    # No migration: a block without the key reads the default, True.
+    zero_strength_in_tension: bool = True
+
     @classmethod
     def from_dict(cls, data: dict) -> "AdvancedSettings":
         """Read a stored block, migrating the two mistaken defaults.
