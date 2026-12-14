@@ -55,9 +55,11 @@ class BoundaryType(Enum):
     v0.1.126. Like the weak layer it is not model geometry — never
     intersected, never a region, never meshed — but it carries no
     strength either: it answers one question, "which way does the bedding
-    run here", for a material using an anisotropic strength model. The
-    orientation is read at the CLOSEST point of the polyline, not the one
-    vertically above, and the vertex order is significant. See
+    run here", for a material using an anisotropic strength model.
+    Anisotropic Linear and modified Snowden read the segment on the
+    vertical of the point (v0.2.28, D488 of OGR Slip2D); the joints of a
+    Generalized Anisotropic function read the CLOSEST point. The vertex
+    order is significant under both. See
     ``ogr_core.geometry.anisotropic_surface``.
     """
 

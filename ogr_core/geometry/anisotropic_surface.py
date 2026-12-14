@@ -10,22 +10,49 @@ single plane, one number answers it everywhere, and that is what
 bedding is FOLDED, the answer changes with position, and a polyline
 drawn along the fold is what supplies it.
 
-**The rule, and it is not the rule of a water surface.** For a point in
-the model, the bedding orientation is that of the polyline at the point
-of the polyline CLOSEST to it — not the point vertically above or below.
-That distinction is the whole content of the entity: a water surface is
-read straight up, and reading a fold straight up would give the wrong
-dip everywhere the fold is steep.
+There are two rules, one for each kind of material that reads a surface.
 
-**And when the closest point is a vertex**, the orientation is that of
-the segment drawn FIRST — the one earlier in the polyline — and not an
+**Anisotropic Linear and modified Snowden: the segment on the vertical.**
+For a point in the model, the bedding is that of the segment of the
+polyline whose span of x contains the point's x
+(:func:`vertical_segment_index`, :func:`bedding_angle_on_vertical`). When
+several do, because the polyline doubles back on itself in x, the one
+nearest in y. When none does, because the point is beyond the horizontal
+reach of the surface, the closest segment (the rule below). Up to
+v0.2.27 these materials read the closest segment too, and this docstring
+said that reading the vertical "would give the wrong dip everywhere the
+fold is steep". The measurement against the reference refutes that for
+these two models. OGR Slip2D evaluated problem 105 of the reference's
+verification manual (both originals, MMO and UMO) on the critical surface
+the reference itself reports (its D488, the probe
+``_auditoria/P11b/d488_lecturas.py``). Read on the vertical, MMO lands
+at +0.00 % (Bishop), +0.02 % (Janbu) and +0.07 % (GLE) of the reference,
+and UMO at +0.54, +0.63 and +0.51 %. The closest segment to the middle of
+the base gives +1.40, +1.63 and +0.76 % on MMO and +0.82, +0.96 and
++0.75 % on UMO. The closest to the whole base is worse than both.
+Spencer is not reached by any of the three readings, and that is another
+question. The owner's decision of 2026-12-14: the vertical, with no
+option to go back.
+
+**The joints of a Generalized Anisotropic "Angle or Surface" function:
+the closest point.** A joint defined by a surface reads the segment of
+the polyline CLOSEST to the point (:func:`closest_segment_index`,
+:func:`anisotropy_angle_at`), because the reference's help says so in as
+many words: "The point on the anisotropic surface that is closest to the
+given slice base is found, and the angle of the anisotropic surface at
+that point is taken as the angle of anisotropy". Nothing measured says
+otherwise, so they keep it.
+
+**At a vertex, under either rule**, the orientation is that of the
+segment drawn FIRST — the one earlier in the polyline — and not an
 average of the two meeting there. Averaging is the obvious thing and it
 is deliberately not done: the angle then belongs to a direction the user
 actually drew rather than to one interpolated between two. The visible
 consequence is that on a polyline with a sharp kink, drawing it the
 other way round can change the answer. That is a property of the model,
 not an accident of this implementation, so it is reproduced and tested
-rather than smoothed away.
+rather than smoothed away. On the vertical the vertex is the point's x
+falling on a shared vertex: both segments then contain it at the same y.
 
 The surface is an independent modelling entity: it is never intersected
 with other boundaries, never defines a material region and never reaches
@@ -129,6 +156,73 @@ def anisotropy_angle_at(polyline: Polyline, x: float,
     return segment_angle_deg(polyline, i)
 
 
+def vertical_segment_index(polyline: Polyline, x: float,
+                           y: float) -> Optional[int]:
+    """Index of the segment on the vertical of ``(x, y)``.
+
+    v0.2.28 (OGR Slip2D, D488). The segment whose span of x contains
+    ``x``, ends included; among several, the one whose height at ``x`` is
+    nearest ``y``. A vertical segment contains only its own x, and its
+    distance is to the span of y it covers. When no segment contains
+    ``x`` the point is beyond the reach of the surface, and the answer is
+    :func:`closest_segment_index`'s.
+
+    Ties go to the LOWER index, as in :func:`closest_segment_index`: at a
+    shared vertex both segments contain ``x`` at the same height, and the
+    one drawn first wins. Both tolerances, on x and on y, are relative to
+    the polyline's own size, so the answer does not change between
+    metres and feet.
+
+    Returns None when the polyline has fewer than two vertices.
+    """
+    verts = list(getattr(polyline, "vertices", ()) or ())
+    if len(verts) < 2:
+        return None
+
+    span = max(
+        max(v.x for v in verts) - min(v.x for v in verts),
+        max(v.y for v in verts) - min(v.y for v in verts),
+        1e-12,
+    )
+    tol = 1e-9 * span
+
+    best_i = None
+    best_d = None
+    for i in range(len(verts) - 1):
+        a, b = verts[i], verts[i + 1]
+        lo, hi = (a.x, b.x) if a.x <= b.x else (b.x, a.x)
+        if x < lo - tol or x > hi + tol:
+            continue
+        dx = b.x - a.x
+        if abs(dx) <= tol:
+            ylo, yhi = (a.y, b.y) if a.y <= b.y else (b.y, a.y)
+            d = ylo - y if y < ylo else (y - yhi if y > yhi else 0.0)
+        else:
+            t = (x - a.x) / dx
+            t = 0.0 if t < 0.0 else (1.0 if t > 1.0 else t)
+            d = abs(y - (a.y + t * (b.y - a.y)))
+        if best_d is None or d < best_d - tol:
+            best_d, best_i = d, i
+    if best_i is None:
+        return closest_segment_index(polyline, x, y)
+    return best_i
+
+
+def bedding_angle_on_vertical(polyline: Polyline, x: float,
+                              y: float) -> Optional[float]:
+    """Bedding orientation at ``(x, y)`` for Anisotropic Linear and
+    modified Snowden, in degrees from horizontal: the segment on the
+    vertical of the point (:func:`vertical_segment_index`). v0.2.28
+    (OGR Slip2D, D488); the module docstring says why.
+
+    None when the polyline cannot answer, as :func:`anisotropy_angle_at`.
+    """
+    i = vertical_segment_index(polyline, x, y)
+    if i is None:
+        return None
+    return segment_angle_deg(polyline, i)
+
+
 def material_surfaces(project) -> dict:
     """``{material id: polyline}`` for the materials that name one.
 
@@ -167,24 +261,28 @@ def material_surfaces(project) -> dict:
 
 def bedding_angle_at(project, material, x: float,
                      y: float) -> Optional[float]:
-    """The local bedding of ``material`` at ``(x, y)``: the angle of its
-    anisotropic surface at the closest point, or None when it names none
-    (or names one that no longer exists). v0.1.231 (D228): the supports
-    ask it, with the rule the slicer applies to a slice base."""
+    """The local bedding of ``material`` at ``(x, y)``: the angle of the
+    segment of its anisotropic surface on the vertical of the point
+    (:func:`bedding_angle_on_vertical`), or None when it names none (or
+    names one that no longer exists). v0.1.231 (D228): the supports ask
+    it, with the rule the slicer applies to a slice base. v0.2.28 (OGR
+    Slip2D, D488): that rule is now the vertical, no longer the closest
+    point."""
     if material is None or not getattr(material, "anisotropic_surface_id",
                                        None):
         return None
     pl = material_surfaces(project).get(getattr(material, "id", None))
     if pl is None:
         return None
-    return anisotropy_angle_at(pl, x, y)
+    return bedding_angle_on_vertical(pl, x, y)
 
 
 # ----------------------------------------------------------------------
 # v0.1.249 (D231b) -- the joints of a Generalized Anisotropic "Angle or
 # Surface" function defined by a SURFACE: each joint takes the orientation
 # of its own anisotropic surface at the point closest to the slice base,
-# by the rule above (the reference: "The point on the anisotropic surface
+# by the closest-point rule, which v0.2.28 leaves to them alone (the
+# reference: "The point on the anisotropic surface
 # that is closest to the given slice base is found, and the angle of the
 # anisotropic surface at that point is taken as the angle of anisotropy").
 def joint_surfaces(project) -> dict:
