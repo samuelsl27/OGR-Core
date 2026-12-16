@@ -148,9 +148,27 @@ class MethodsSettings:
     # v0.1.74 — the interslice force function GLE / Morgenstern-Price
     # uses. The method has accepted one since it was written; nothing had
     # ever passed a different one, so the half sine was not a default but
-    # the only possibility. Ids come from
-    # ``ogr_slip2d.methods.gle.INTERSLICE_FUNCTIONS``.
+    # the only possibility.
+    #
+    # v0.2.29 (D481 of OGR Slip2D) — ids come from
+    # ``ogr_slip2d.methods.gle.INTERSLICE_IDS``: the four named shapes and
+    # ``points``, the function defined by ``interslice_points`` below.
     interslice_function: str = "half_sine"
+    # v0.2.29 (D481 of OGR Slip2D) — the interslice function defined by
+    # points: pairs ``[x, f]``, read by GLE only when
+    # ``interslice_function == "points"``. The core only stores them; the
+    # engine validates them (``ogr_slip2d.methods.gle.
+    # interslice_points_problem``: at least two, finite, x strictly
+    # increasing from 0 to 1).
+    #
+    # ``None`` is not written (``ProjectSettings.to_dict``), so neither the
+    # file nor the fingerprint of a project without points moves, as with
+    # ``sarma`` in v0.1.464 (D357). A file that carries them does not open
+    # in a program pinned to v0.2.28 or older, because ``MethodsSettings``
+    # raises on a key it does not know. That is the price of keeping them
+    # beside the function that reads them, and it is preferable to an older
+    # program opening the file and dropping them without a word.
+    interslice_points: Optional[list[list[float]]] = None
     # v0.1.98 — for the three methods that PRESCRIBE the inter-slice
     # inclination (Lowe-Karafiath, Corps of Engineers #1 and #2), whether
     # the resultant whose inclination is prescribed is the EFFECTIVE
@@ -181,6 +199,38 @@ class MethodsSettings:
     # so a stored project keeps whatever it was analysed with.
     # See docs/PENDIENTES.md §7 and tests/test_interslice_split_v1117.py.
     interslice_forces: str = "total"
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "MethodsSettings":
+        """Read a stored block. An unknown key still raises, as
+        ``MethodsSettings(**data)`` always has.
+
+        ``interslice_points`` comes back as a list of lists of ``float``
+        (no tuples, no ints), so a project saved and opened again compares
+        equal to the one saved. A value that is not a list of pairs of
+        numbers is kept as it is: validating it is the engine's job, and a
+        file must not stop opening because of it.
+        """
+        data = dict(data or {})
+        if "interslice_points" in data:
+            data["interslice_points"] = _points_as_floats(
+                data["interslice_points"])
+        return cls(**data)
+
+
+def _points_as_floats(value):
+    """``[[x, f], ...]`` with every number a ``float``; anything else as it
+    is (see :meth:`MethodsSettings.from_dict`)."""
+    if not isinstance(value, (list, tuple)):
+        return value
+
+    def number(v):
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return float(v)
+        return v
+
+    return [[number(v) for v in p] if isinstance(p, (list, tuple)) else p
+            for p in value]
 
 
 @dataclass
@@ -1658,9 +1708,15 @@ class ProjectSettings:
 
     # ------------------------------------------------------------------
     def to_dict(self) -> dict:
+        methods = asdict(self.methods)
+        # v0.2.29 (D481 of OGR Slip2D) -- only when there are points, so
+        # the file and the fingerprint of a project without them do not
+        # move.
+        if methods.get("interslice_points") is None:
+            methods.pop("interslice_points", None)
         out = {
             "units": self.units.to_dict(),
-            "methods": asdict(self.methods),
+            "methods": methods,
             "groundwater": asdict(self.groundwater),
             "search": asdict(self.search),
             "statistics": asdict(self.statistics),
@@ -1686,7 +1742,7 @@ class ProjectSettings:
     def from_dict(cls, data: dict) -> "ProjectSettings":
         return cls(
             units=Units.from_dict(data.get("units", {})),
-            methods=MethodsSettings(**data.get("methods", {})),
+            methods=MethodsSettings.from_dict(data.get("methods", {})),
             groundwater=GroundwaterSettings(**data.get("groundwater", {})),
             search=SearchSettings.from_dict(data.get("search", {})),
             statistics=StatisticsSettings(**data.get("statistics", {})),
