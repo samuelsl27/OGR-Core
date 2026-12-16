@@ -79,12 +79,23 @@ Mutantes, a mano, contra esos 10 tests:
 |---|---|
 | `tests/test_interslice_points_v0229.py` | 10 de 10 |
 | Suite del núcleo entera, `--jobs 4` (Windows), con el cambio | 1377 de 1377, código 0 |
+| Suite del núcleo entera, `--jobs 4` (Windows), con el número 0.2.29 y este changelog | 1377 de 1377, código 0 |
 
 Los programas, con su comando de publicar y `--dev-core`, contra `349aa95` (regla 8), el 2026-12-16:
 
 | Qué | Resultado |
 |---|---|
 | OGR Slip2D `29f6119` (0.1.570, fija `v0.2.28`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla, **con los cambios de D481 sin commit en su árbol** | 8058 casos: 8056 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.29.dev0 … @ 349aa95` y `DEV CORE`. Su test de D481, `test_gle_points_function_v1571.py`, que guarda los puntos en `interslice_points`, corrió y pasa. Su árbol (estado y diff) era el mismo antes y después |
-| OGR FEM2D | **pendiente**: su sesión estaba corriendo su propia suite |
+| OGR FEM2D `a255863` (0.0.154, fija `v0.2.26`) **entera**, con `--jobs 8`, `--dev-core` y fuera de pantalla, contra `bf94ca0` (el mismo `ogr_core` que `349aa95`) | 2788 casos: 2787 pasan, **1 falla**, código 1. La cabecera dice `shared: ogr_core 0.2.29.dev0 … @ bf94ca0` y `DEV CORE`. Su árbol estaba limpio antes y después |
 
-`349aa95` tiene el `ogr_core` de esta versión.
+**El fallo de FEM2D es de tiempos y no de este cambio.** Es `test_gui_ssr_progress_v0028.py::test_during_the_ssr`:
+la interfaz no vio ningún evento de iteración del SSR antes de que el trabajo acabara. El propio
+test dice que una vuelta del bucle de eventos tardó 14,99 s, de 15,30 s en total. La suite de
+OGR-SupraBlock corría a la vez. El último commit de FEM2D (`a255863`) describe este mismo fallo
+intermitente con el equipo cargado: procesos huérfanos con 24,8 GB comprometidos y la suite de
+SupraBlock a la vez. FEM2D no usa `MethodsSettings`. Ese archivo, solo, contra este núcleo y con
+`--dev-core`: 3 de 3, tres veces. Con eso, la propietaria dio la corrida por buena el 2026-12-16.
+Una segunda corrida entera, ya con el equipo libre, se paró a medias por esa decisión y no cuenta.
+
+`349aa95` tiene el `ogr_core` de esta versión. Los commits que lo siguen solo cambian este
+changelog y el número de versión.
