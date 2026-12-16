@@ -80,4 +80,11 @@ Mutantes, a mano, contra esos 10 tests:
 | `tests/test_interslice_points_v0229.py` | 10 de 10 |
 | Suite del núcleo entera, `--jobs 4` (Windows), con el cambio | 1377 de 1377, código 0 |
 
-Los programas, con su comando de publicar y `--dev-core` (regla 8): **pendiente**.
+Los programas, con su comando de publicar y `--dev-core`, contra `349aa95` (regla 8), el 2026-12-16:
+
+| Qué | Resultado |
+|---|---|
+| OGR Slip2D `29f6119` (0.1.570, fija `v0.2.28`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla, **con los cambios de D481 sin commit en su árbol** | 8058 casos: 8056 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.29.dev0 … @ 349aa95` y `DEV CORE`. Su test de D481, `test_gle_points_function_v1571.py`, que guarda los puntos en `interslice_points`, corrió y pasa. Su árbol (estado y diff) era el mismo antes y después |
+| OGR FEM2D | **pendiente**: su sesión estaba corriendo su propia suite |
+
+`349aa95` tiene el `ogr_core` de esta versión.
