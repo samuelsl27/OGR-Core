@@ -536,6 +536,25 @@ class SearchSettings:
     #: answer is a list of mechanisms, not a number.
     pso_multiple_minima: bool = False
     pso_niche_radius_pct: float = 10.0
+    # v0.2.30 (D495 of OGR Slip2D) — the two caps on what a multimodal
+    # swarm reports. Both count only with ``pso_multiple_minima`` on, and
+    # ``None`` is no cap.
+    #
+    #   pso_max_minima      at most this many minima, those of lowest
+    #                       factor of safety; an integer of at least 1.
+    #   pso_max_minima_fos  only the minima whose factor of safety is
+    #                       below this value; a finite number above 0.
+    #
+    # The core stores them and ``rules.pso_max_minima_refusal`` /
+    # ``rules.pso_max_minima_fos_refusal`` say what is a valid value; the
+    # swarm that applies them is the engine's. ``None`` is not written
+    # (``ProjectSettings.to_dict``), so neither the file nor the
+    # fingerprint of an existing project moves, as with
+    # ``interslice_points`` in v0.2.29. Unlike that one, an older program
+    # still opens a file that carries them — ``SearchSettings.from_dict``
+    # ignores a key it does not know — and runs it without the cap.
+    pso_max_minima: Optional[int] = None
+    pso_max_minima_fos: Optional[float] = None
     # *Use enhanced PSO algorithm* is NOT here: the reference places it in
     # the Advanced project settings, next to the other search-wide
     # switches, and ``AdvancedSettings.pso_enhanced`` is where it lives.
@@ -1714,11 +1733,17 @@ class ProjectSettings:
         # move.
         if methods.get("interslice_points") is None:
             methods.pop("interslice_points", None)
+        search = asdict(self.search)
+        # v0.2.30 (D495 of OGR Slip2D) -- the caps of the multimodal swarm,
+        # only when set, for the same reason.
+        for key in ("pso_max_minima", "pso_max_minima_fos"):
+            if search.get(key) is None:
+                search.pop(key, None)
         out = {
             "units": self.units.to_dict(),
             "methods": methods,
             "groundwater": asdict(self.groundwater),
-            "search": asdict(self.search),
+            "search": search,
             "statistics": asdict(self.statistics),
             "back_analysis": asdict(self.back_analysis),
             "random_numbers": asdict(self.random_numbers),
