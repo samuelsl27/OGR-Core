@@ -555,6 +555,13 @@ class SearchSettings:
     # ignores a key it does not know — and runs it without the cap.
     pso_max_minima: Optional[int] = None
     pso_max_minima_fos: Optional[float] = None
+    # v0.2.31 (D495 of OGR Slip2D) -- only convex surfaces, as
+    # ``sa_convex_only``, ``path_convex_only`` and ``block_convex_only`` do
+    # for their searches; the filter is the engine's. Written to the file
+    # only when on (``ProjectSettings.to_dict``), so the file and the
+    # fingerprint of an existing project do not move; an older program
+    # ignores the key and runs without the filter.
+    pso_convex_only: bool = False
     # *Use enhanced PSO algorithm* is NOT here: the reference places it in
     # the Advanced project settings, next to the other search-wide
     # switches, and ``AdvancedSettings.pso_enhanced`` is where it lives.
@@ -1739,6 +1746,10 @@ class ProjectSettings:
         for key in ("pso_max_minima", "pso_max_minima_fos"):
             if search.get(key) is None:
                 search.pop(key, None)
+        # v0.2.31 (D495 of OGR Slip2D) -- the swarm's convex filter, only
+        # when on, for the same reason.
+        if not search.get("pso_convex_only"):
+            search.pop("pso_convex_only", None)
         out = {
             "units": self.units.to_dict(),
             "methods": methods,

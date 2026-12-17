@@ -228,6 +228,8 @@ MIN_LAMBDA_BELOW_FLOOR = "rule.min_lambda_below_floor"
 #: ``pso_max_minima_fos_refusal``
 PSO_MAX_MINIMA_INVALID = "rule.pso_max_minima_invalid"
 PSO_MAX_MINIMA_FOS_INVALID = "rule.pso_max_minima_fos_invalid"
+#: v0.2.31 (Slip2D D546) -- ``tension_crack_height_refusal``
+TENSION_CRACK_HEIGHT_INVALID = "rule.tension_crack_height_invalid"
 SLOPE_LIMIT_WINDOWS_OVERLAP = "rule.slope_limit_windows_overlap"
 BLOCK_OBJECT_NAMED = "rule.block_object_named"
 BLOCK_LABEL_NAMED = "rule.block_label_named"
@@ -289,6 +291,10 @@ REFUSALS = {s.code: s for s in (
                 "The factor of safety below which the Particle Swarm "
                 "reports a minimum must be a finite number above 0, got "
                 "{value}."),
+    MessageSpec(TENSION_CRACK_HEIGHT_INVALID,                 # v0.2.31
+                "The height of the water in the tension crack, measured "
+                "from the crack's boundary, must be a finite number of at "
+                "least 0, got {value}."),
     MessageSpec(SLOPE_LIMIT_WINDOWS_OVERLAP,
                 "The two sets of Slope Limits overlap ([{a0:g}, {a1:g}] and "
                 "[{b0:g}, {b1:g}]). " + _OVERLAP_DETAIL),

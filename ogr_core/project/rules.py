@@ -1428,6 +1428,37 @@ def pso_max_minima_fos_refusal(search_settings) -> Optional[Refusal]:
     return None
 
 
+def tension_crack_height_refusal(tension_crack_properties) -> Optional[Refusal]:
+    """Why ``tension_crack_properties.height`` cannot be the height of the
+    water in a tension crack measured up from the crack's boundary, or
+    None.
+
+    v0.2.31 (OGR Slip2D, its D546). The height has to be a finite number
+    of at least 0; 0 is a dry crack. A height above the crack's own depth
+    is valid: the level is clamped to the top of the crack, as the depth
+    and the elevation of the other modes are, and the depth changes with
+    the x of the wall, so no single height could be checked against it.
+    ``bool`` is refused, as in :func:`pso_max_minima_fos_refusal`.
+
+    The rule reads the value alone, whatever the mode: which door asks it
+    is the program's. ``not (v >= 0)`` is the test, and not ``v < 0``, so
+    that NaN is refused too.
+    """
+    value = getattr(tension_crack_properties, "height", 0.0)
+    if isinstance(value, bool):
+        return Refusal("tension_crack_height_invalid",
+                       _refusal(M.TENSION_CRACK_HEIGHT_INVALID, value=value))
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return Refusal("tension_crack_height_invalid",
+                       _refusal(M.TENSION_CRACK_HEIGHT_INVALID, value=value))
+    if not (v >= 0.0) or not math.isfinite(v):
+        return Refusal("tension_crack_height_invalid",
+                       _refusal(M.TENSION_CRACK_HEIGHT_INVALID, value=v))
+    return None
+
+
 def lambda_range_refusal(advanced) -> Optional[Refusal]:
     """Why ``advanced.min_lambda`` cannot be the low end of the λ range of
     Spencer and GLE, or None.

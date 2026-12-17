@@ -62,9 +62,11 @@ class TestNoneIsNotWritten:
         for key in CAPS:
             assert key not in data["search"]
         # every other field of ``search`` is still written: the block is
-        # the one written before this version
+        # the one written before this version. ``pso_convex_only`` (v0.2.31)
+        # is not written while off either.
         assert set(data["search"]) == {
-            f.name for f in fields(SearchSettings)} - set(CAPS)
+            f.name for f in fields(SearchSettings)} - set(CAPS) - {
+            "pso_convex_only"}
 
     def test_nor_with_the_multimodal_swarm_on(self):
         from ogr_core.project import Project
