@@ -8,7 +8,7 @@ están en curso y para quién, y cómo se pide y se adopta un cambio. Las reglas
 
 | Programa | Repositorio | Núcleo que fija | Desde | Suite entera |
 |---|---|---|---|---|
-| OGR Slip2D | `samuelsl27/OGR-Slip2D` | `v0.2.29` | su v0.1.571 (`23993b1`) | `QT_QPA_PLATFORM=offscreen python tests/_runner.py --jobs 4` |
+| OGR Slip2D | `samuelsl27/OGR-Slip2D` | `v0.2.30` | su v0.1.577 (`bf505cc`) | `QT_QPA_PLATFORM=offscreen python tests/_runner.py --jobs 4` |
 | OGR FEM2D | `samuelsl27/OGR-FEM2D` | `v0.2.26` | su v0.0.73 (`17997b1`) | `QT_QPA_PLATFORM=offscreen python tests/_runner.py` |
 
 - **La verdad es el `pyproject.toml` de cada programa** (`ogr-core @ git+…@vX.Y.Z`). Esta tabla la
