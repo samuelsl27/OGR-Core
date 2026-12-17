@@ -28,6 +28,11 @@ class WaterLevelMode(Enum):
     FILLED_TO_DEPTH = "filled_to_depth"      # depth from crack top
     USE_WATER_TABLE = "use_water_table"      # water level = WT y(x)
     USE_PIEZOMETRIC = "use_piezometric"      # water level = piezo y(x)
+    # v0.2.31 (D546 of OGR Slip2D) -- a height of water measured up from
+    # the crack's own boundary, at the x of the wall. On a horizontal
+    # boundary it is a fixed elevation; on an inclined one the level
+    # follows the boundary.
+    FILLED_HEIGHT_ABOVE_BOUNDARY = "filled_height_above_boundary"
 
 
 @enum_fields(mode=WaterLevelMode)
@@ -49,12 +54,24 @@ class TensionCrackProperties:
       - FILLED_TO_DEPTH: water level = top - ``depth``
       - USE_WATER_TABLE: water level = WT.y_at(x), clipped to crack range
       - USE_PIEZOMETRIC: water level = Piezo.y_at(x)
+      - FILLED_HEIGHT_ABOVE_BOUNDARY: water level = bottom + ``height``,
+        where the bottom is the crack boundary at the x of the wall; so the
+        level follows an inclined boundary, which FILLED_BELOW_ELEVATION
+        does not (v0.2.31)
+
+    Every level is clamped to ``[crack_bottom_y, crack_top_y]``.
+    ``rules.tension_crack_height_refusal`` says what is a valid
+    ``height``.
     """
     mode: WaterLevelMode = WaterLevelMode.FILLED
     percent_filled: float = 100.0     # for PERCENT_FILLED mode
     elevation: float = 0.0            # for FILLED_BELOW_ELEVATION mode
     depth: float = 0.0                # for FILLED_TO_DEPTH mode
     piezo_id: Optional[str] = None    # for USE_PIEZOMETRIC mode
+    # v0.2.31 (D546 of OGR Slip2D) -- for FILLED_HEIGHT_ABOVE_BOUNDARY.
+    # Written to the file only when it is not 0 (``to_dict``), so the
+    # file and the fingerprint of an existing project do not move.
+    height: float = 0.0
 
     # ------------------------------------------------------------------
     def water_level_at(
@@ -90,6 +107,12 @@ class TensionCrackProperties:
             wl = crack_top_y - self.depth
             return max(crack_bottom_y, min(crack_top_y, wl))
 
+        if self.mode == WaterLevelMode.FILLED_HEIGHT_ABOVE_BOUNDARY:
+            # ``crack_bottom_y`` is already the boundary at this x: the
+            # caller interpolates it on the crack boundary's polyline
+            wl = crack_bottom_y + self.height
+            return max(crack_bottom_y, min(crack_top_y, wl))
+
         if self.mode == WaterLevelMode.USE_WATER_TABLE and water_table is not None:
             wl = _y_on_polyline(water_table.polyline, x)
             if wl is None:
@@ -112,17 +135,26 @@ class TensionCrackProperties:
             return True
         if self.mode == WaterLevelMode.PERCENT_FILLED and self.percent_filled <= 0:
             return True
+        if (self.mode == WaterLevelMode.FILLED_HEIGHT_ABOVE_BOUNDARY
+                and self.height <= 0):
+            return True
         return False
 
     # ------------------------------------------------------------------
     def to_dict(self) -> dict:
-        return {
+        out = {
             "mode": self.mode.value,
             "percent_filled": self.percent_filled,
             "elevation": self.elevation,
             "depth": self.depth,
             "piezo_id": self.piezo_id,
         }
+        # v0.2.31 -- only when it is not 0, so the file and the fingerprint
+        # of a project saved before it do not move; ``from_dict`` reads a
+        # missing key as 0
+        if self.height != 0.0:
+            out["height"] = self.height
+        return out
 
     @classmethod
     def from_dict(cls, data: dict) -> "TensionCrackProperties":
@@ -132,6 +164,7 @@ class TensionCrackProperties:
             elevation=float(data.get("elevation", 0.0)),
             depth=float(data.get("depth", 0.0)),
             piezo_id=data.get("piezo_id"),
+            height=float(data.get("height", 0.0)),
         )
 
 
