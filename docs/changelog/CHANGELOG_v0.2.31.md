@@ -138,6 +138,7 @@ Mutantes, a mano, contra esos 34 tests:
 |---|---|
 | `tests/test_crack_height_pso_convex_v0231.py` | 34 de 34 |
 | Suite del núcleo entera, `--jobs 4` (Windows), con el cambio | 1433 de 1433, código 0 |
+| Suite del núcleo entera, `--jobs 4` (Windows), con el número 0.2.31 y este changelog | 1433 de 1433, código 0 |
 
 Los programas, con su comando de publicar y `--dev-core`, contra `73b887d` (regla 8):
 
@@ -146,4 +147,11 @@ Los programas, con su comando de publicar y `--dev-core`, contra `73b887d` (regl
 | OGR Slip2D `efe04a3` (0.1.578, fija `v0.2.30`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla (Windows), el 2026-12-17 | 8116 casos: 8111 pasan, **3 fallan**, 2 saltados, ninguna fuga. La cabecera dice `shared: ogr_core 0.2.31.dev0 … @ 73b887d` y `DEV CORE`. Los tres fallos son las etiquetas de Slip2D para lo nuevo (sección 0 y sección 2): `test_labels_spanish_v1321.py::test_every_member_of_every_enum` (falta la etiqueta del modo nuevo en `L.WATER_LEVEL_MODE`) y los dos de `test_setting_refusals_v1350.py`. Su árbol estaba limpio antes y después |
 | OGR FEM2D `5a0ac34` (0.0.179, fija `v0.2.26`) **entera**, con `--jobs 8`, `--dev-core` y fuera de pantalla (Windows), el 2026-12-17 | 2968 de 2968, código 0. La cabecera dice `@ 73b887d` y `DEV CORE`. El mismo commit antes y después de la corrida |
 
-PENDIENTE: Slip2D con sus etiquetas, contra este núcleo.
+| OGR Slip2D `b2ff6e1` (sus etiquetas para lo nuevo, condicionadas a que el núcleo tenga el código y el miembro) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla (Windows), contra `c117a32`, el 2026-12-18 | 8116 casos: 8114 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.31.dev0 … @ c117a32` y `DEV CORE`. El mismo commit y el árbol limpio antes y después. Slip2D midió lo mismo con la `v0.2.30` fijada |
+
+Slip2D puso sus etiquetas antes de la etiqueta del núcleo, como en la v0.2.30, y la regla 8 se
+corrió sobre ese commit. El diálogo de la grieta todavía no ofrece el modo nuevo: Slip2D lo
+cablea al subir la fijación.
+
+`c117a32` tiene el `ogr_core` de esta versión (el de `73b887d`). El commit que lo sigue solo
+cambia este changelog y el número de versión.
