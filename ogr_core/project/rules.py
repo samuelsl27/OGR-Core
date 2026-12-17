@@ -1370,6 +1370,64 @@ def optimize_tolerance_refusal(search_settings) -> Optional[Refusal]:
     return None
 
 
+def pso_max_minima_refusal(search_settings) -> Optional[Refusal]:
+    """Why ``search_settings.pso_max_minima`` cannot be the most minima a
+    multimodal Particle Swarm reports, or None.
+
+    v0.2.30 (OGR Slip2D, its D495). ``None`` is no cap and passes; any
+    other value has to be an integer of at least 1. ``bool`` is refused
+    although Python counts it as an integer: ``True`` is not a count
+    anybody typed. A float is refused even when it is whole (``3.0``): the
+    file writes the count as an integer, and a ``3.0`` there was written
+    by hand or by a script that should say what it means.
+
+    The rule reads the value alone, whether or not ``pso_multiple_minima``
+    is on and whatever the search method: when the cap counts is the
+    engine's business, and which door asks the rule is the program's.
+    """
+    import numbers
+    value = getattr(search_settings, "pso_max_minima", None)
+    if value is None:
+        return None
+    if (isinstance(value, numbers.Integral) and not isinstance(value, bool)
+            and value >= 1):
+        return None
+    return Refusal("pso_max_minima_invalid",
+                   _refusal(M.PSO_MAX_MINIMA_INVALID, value=value))
+
+
+def pso_max_minima_fos_refusal(search_settings) -> Optional[Refusal]:
+    """Why ``search_settings.pso_max_minima_fos`` cannot be the factor of
+    safety below which a multimodal Particle Swarm reports a minimum, or
+    None.
+
+    v0.2.30 (OGR Slip2D, its D495). ``None`` is no cap and passes; any
+    other value has to be a finite number above 0. +inf is refused: as a
+    cap it keeps every minimum, which is what ``None`` says, and a file
+    should say it one way. ``bool`` is refused, as in
+    :func:`pso_max_minima_refusal`. As there, the rule reads the value
+    alone.
+
+    ``not (v > 0)`` is the test, and not ``v <= 0``: NaN compares false
+    with everything, so only the first refuses it.
+    """
+    value = getattr(search_settings, "pso_max_minima_fos", None)
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return Refusal("pso_max_minima_fos_invalid",
+                       _refusal(M.PSO_MAX_MINIMA_FOS_INVALID, value=value))
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return Refusal("pso_max_minima_fos_invalid",
+                       _refusal(M.PSO_MAX_MINIMA_FOS_INVALID, value=value))
+    if not (v > 0.0) or not math.isfinite(v):
+        return Refusal("pso_max_minima_fos_invalid",
+                       _refusal(M.PSO_MAX_MINIMA_FOS_INVALID, value=v))
+    return None
+
+
 def lambda_range_refusal(advanced) -> Optional[Refusal]:
     """Why ``advanced.min_lambda`` cannot be the low end of the λ range of
     Spencer and GLE, or None.
