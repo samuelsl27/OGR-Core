@@ -556,6 +556,10 @@ ALLOWED = (
           "function of its arguments only"),
     Allow("mod:ogr_core.geometry.ground._lower_envelope", ANY,
           "the same cache for the lower envelope"),
+    Allow("mod:ogr_core.hydraulic.water_surfaces._zero_points", ANY,
+          "lru_cache(maxsize=32) of the water table sampled for a pore-"
+          "pressure grid (OGR Core 0.2.32, D543): bounded, and a function "
+          "of its arguments only (the vertices and the model's width)"),
     Allow("mod:ogr_core.fem.mesh._INDEX_EPOCH", ANY,
           "moved by every python_exec script and terminal command of OGR "
           "Slip2D (its v0.1.383): it only decides whether a mesh index is "

@@ -230,6 +230,14 @@ PSO_MAX_MINIMA_INVALID = "rule.pso_max_minima_invalid"
 PSO_MAX_MINIMA_FOS_INVALID = "rule.pso_max_minima_fos_invalid"
 #: v0.2.31 (Slip2D D546) -- ``tension_crack_height_refusal``
 TENSION_CRACK_HEIGHT_INVALID = "rule.tension_crack_height_invalid"
+#: v0.2.32 (Slip2D D544) -- ``corps1_interslice_angle_refusal``
+CORPS1_INTERSLICE_ANGLE_INVALID = "rule.corps1_interslice_angle_invalid"
+#: v0.2.32 (Slip2D D500) -- ``ordinary_pore_force_refusal`` and
+#: ``support_force_at_head_refusal``
+ORDINARY_PORE_FORCE_UNKNOWN = "rule.ordinary_pore_force_unknown"
+SUPPORT_FORCE_AT_HEAD_INVALID = "rule.support_force_at_head_invalid"
+#: v0.2.32 (Slip2D D501) -- ``janbu_gps_thrust_ratio_refusal``
+JANBU_GPS_THRUST_RATIO_INVALID = "rule.janbu_gps_thrust_ratio_invalid"
 SLOPE_LIMIT_WINDOWS_OVERLAP = "rule.slope_limit_windows_overlap"
 BLOCK_OBJECT_NAMED = "rule.block_object_named"
 BLOCK_LABEL_NAMED = "rule.block_label_named"
@@ -295,6 +303,22 @@ REFUSALS = {s.code: s for s in (
                 "The height of the water in the tension crack, measured "
                 "from the crack's boundary, must be a finite number of at "
                 "least 0, got {value}."),
+    MessageSpec(CORPS1_INTERSLICE_ANGLE_INVALID,              # v0.2.32
+                "The interslice force angle of Corps of Engineers #1 must "
+                "be a finite number of degrees above -90 and below 90, or "
+                "none to use the chord of the surface, got {value}."),
+    MessageSpec(ORDINARY_PORE_FORCE_UNKNOWN,                  # v0.2.32
+                "Unknown form of the pore-water force of the Ordinary "
+                "method {value!r}: it has to be one of {allowed}."),
+    MessageSpec(SUPPORT_FORCE_AT_HEAD_INVALID,                # v0.2.32
+                "The force of support {name!r} can be applied in the slice "
+                "of its head only for an end-anchored support, with true or "
+                "false; the support is {type_id!r} and got {value}.",
+                kinds=(("type_id", "file_value"),)),
+    MessageSpec(JANBU_GPS_THRUST_RATIO_INVALID,               # v0.2.32
+                "The line of thrust of Janbu's generalized procedure must "
+                "be a finite fraction of the height of the side above 0 "
+                "and below 1, got {value}."),
     MessageSpec(SLOPE_LIMIT_WINDOWS_OVERLAP,
                 "The two sets of Slope Limits overlap ([{a0:g}, {a1:g}] and "
                 "[{b0:g}, {b1:g}]). " + _OVERLAP_DETAIL),

@@ -8,6 +8,7 @@ from .water_pressure_grid import GridValueType, WaterPressureGrid  # noqa: F401
 from .water_surfaces import (  # noqa: F401
     ASSIGNABLE_WATER_SURFACE_TYPES,
     WATER_SURFACE_TYPES,
+    grid_zero_points_at,
     interp_y_on_polyline,
     resolve_water_surface,
     water_surface_index,
@@ -29,6 +30,7 @@ from .water_rules import (  # noqa: F401
     pore_pressure_for,
     unit_weight_for,
     water_table_level,
+    water_table_zero_points,
 )
 from .ponded_water import (  # noqa: F401
     PONDING_BOUNDARY_TYPES,

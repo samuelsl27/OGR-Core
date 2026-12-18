@@ -229,6 +229,13 @@ class SupportType(ABC):
     # the types that declare this; a type whose law is its own never reads
     # the soil, so a soil nail through bedrock is not that case.
     READS_SOIL_STRENGTH: ClassVar[bool] = False
+    # OGR Core 0.2.32 (D500 of OGR Slip2D) -- whether a placed support of
+    # this type may take ``SupportInstance.force_at_head``: its force in
+    # the slice of its head instead of the slice where the slip surface cuts
+    # it. Only an anchor whose bar passes no force to the soil between the
+    # plate and the anchor (the end-anchored bolt); ``rules.
+    # support_force_at_head_refusal`` refuses it on any other type.
+    FORCE_AT_HEAD: ClassVar[bool] = False
 
     @abstractmethod
     def force_at(
@@ -565,6 +572,9 @@ class EndAnchored(SupportType):
     )
     DEFAULT_ORIENTATION = ForceOrientation.PARALLEL_TO_SUPPORT
     DEFAULT_APPLICATION = ForceApplication.ACTIVE
+    # OGR Core 0.2.32 (D500 of OGR Slip2D): the free bar of a mechanically
+    # end-anchored bolt passes no force to the soil, its plate does.
+    FORCE_AT_HEAD: ClassVar[bool] = True
     PARAMETERS: ClassVar[dict] = {
         "anchor_capacity": (200.0, "kN",
             "Maximum load an individual anchor can sustain before "
@@ -1691,6 +1701,22 @@ class SupportInstance:
     # nothing had ever set it, so ungrouping always answered "no support
     # belongs to a pattern". It changes no number: the engine never reads it.
     pattern_id: Optional[str] = None
+    # OGR Core 0.2.32 (D500 of OGR Slip2D, the owner's decision of
+    # 2026-12-18) -- the support's force goes in the slice of its HEAD, and
+    # not in the slice where the slip surface cuts it. The line of action
+    # is the same, so the moment about a centre does not change; what
+    # changes is the slice that takes it and, with it, the normal force on
+    # that slice's base. It is the physics of a pretensioned anchor with an
+    # end: its free bar passes no force to the soil, its plate does. False,
+    # the default, is the convention of the reference this program is
+    # compared against and what it computed until now. Only the types with
+    # ``FORCE_AT_HEAD`` take it (``rules.support_force_at_head_refusal``).
+    # The program applies it; the core only keeps it. Here and not on the
+    # property set: ``EndAnchored.from_dict`` builds the set with
+    # ``cls(**d)``, so a key it does not know would keep a newer file from
+    # opening in an older core, while this reader ignores it. Written only
+    # when True.
+    force_at_head: bool = False
 
     def __post_init__(self) -> None:
         if self.orientation is None:
@@ -1800,6 +1826,9 @@ class SupportInstance:
         # the JSON it always had.
         if self.pattern_id:
             d["pattern_id"] = self.pattern_id
+        # OGR Core 0.2.32 (D500): only when on, by the same rule.
+        if self.force_at_head:
+            d["force_at_head"] = True
         return d
 
     @classmethod
@@ -1824,6 +1853,9 @@ class SupportInstance:
             id=data.get("id", str(uuid4())),
             type_ref=data.get("type_ref") or None,
             pattern_id=data.get("pattern_id") or None,
+            # OGR Core 0.2.32 (D500) -- as the file says; a value that is
+            # not a bool is kept for the rule to refuse, not read as one.
+            force_at_head=data.get("force_at_head", False),
         )
 
     def tooltip_html(self, stype: Optional[SupportType] = None) -> str:
@@ -1875,6 +1907,9 @@ class SupportPattern:
     user_angle_deg: float = 0.0
     # v0.1.149 — the concrete set every generated instance names.
     type_ref: Optional[str] = None
+    # OGR Core 0.2.32 (D500 of OGR Slip2D) -- handed to every generated
+    # instance (``SupportInstance.force_at_head``). Written only when True.
+    force_at_head: bool = False
 
     def __post_init__(self) -> None:
         if self.orientation is None:
@@ -1947,6 +1982,7 @@ class SupportPattern:
                 orientation=self.orientation,
                 user_angle_deg=self.user_angle_deg,
                 pattern_id=pattern_id,
+                force_at_head=self.force_at_head,
             ))
         return out
 
@@ -1964,6 +2000,8 @@ class SupportPattern:
         }
         if self.type_ref:
             d["type_ref"] = self.type_ref
+        if self.force_at_head:
+            d["force_at_head"] = True
         return d
 
     @classmethod
@@ -1982,4 +2020,5 @@ class SupportPattern:
                          if data.get("orientation") else None),
             user_angle_deg=data.get("user_angle_deg", 0.0),
             type_ref=data.get("type_ref") or None,
+            force_at_head=data.get("force_at_head", False),
         )

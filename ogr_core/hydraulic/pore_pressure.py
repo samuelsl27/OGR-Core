@@ -45,6 +45,7 @@ from .water_rules import (
     material_pore_pressure,
 )
 from .water_surfaces import (
+    grid_zero_points_at,
     interp_y_on_polyline,
     resolve_water_surface,
     water_table_y_at,
@@ -199,9 +200,14 @@ def pore_pressure_at(
         grid = getattr(project, "water_pressure_grid", None)
         if grid_governs(value_type, grid, getattr(material, "use_grid", True),
                         ppt):
+            # OGR Core 0.2.32 (D543 of OGR Slip2D) -- the water table as
+            # data of the grid, sampled only for a grid that takes it.
+            zero_points = (grid_zero_points_at(project)
+                           if grid.takes_water_table(value_type) else ())
             return grid_pore_pressure(grid, point.x, point.y, gamma_w,
                                       value_type,
-                                      water_table_y_at(project, point.x))
+                                      water_table_y_at(project, point.x),
+                                      zero_points)
 
     if ppt == PorePressureType.NONE:
         return 0.0

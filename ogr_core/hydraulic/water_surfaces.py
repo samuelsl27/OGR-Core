@@ -30,6 +30,7 @@ Author: Samuel Sáez López (UPCT)
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Optional
 
 from ..geometry import Boundary, BoundaryType, Polyline
@@ -239,7 +240,41 @@ def water_table_y_at(project, x: float) -> Optional[float]:
          for wb in project.boundaries_of(BoundaryType.WATER_TABLE)], x)
 
 
+def grid_zero_points_at(project) -> tuple:
+    """The water table's points of value 0 for the project's pore-pressure
+    grid (``water_rules.water_table_zero_points``), sampled every width /
+    100 of the model.
+
+    OGR Core 0.2.32 (D543 of OGR Slip2D). The width is the x extent of the
+    external boundary; without one, that of the water tables themselves.
+    Empty when there is no water table.
+
+    Asked at every point whose pore pressure the grid gives, so the
+    sampling is kept by the geometry it comes from, not by a revision of
+    the project: the canvas edits boundaries in place without notifying.
+    """
+    tables = tuple(
+        tuple((float(v.x), float(v.y)) for v in wb.polyline.vertices)
+        for wb in project.boundaries_of(BoundaryType.WATER_TABLE))
+    if not any(tables):
+        return ()
+    ext = project.external_boundary()
+    xs = ([v.x for v in ext.polyline.vertices] if ext is not None else [])
+    if not xs:
+        xs = [x for t in tables for x, _y in t]
+    return _zero_points(tables, float(max(xs) - min(xs)))
+
+
+@lru_cache(maxsize=32)
+def _zero_points(tables: tuple, width: float) -> tuple:
+    from ..geometry import Vertex
+    return water_table_zero_points(
+        [(BoundaryType.WATER_TABLE,
+          Polyline([Vertex(x, y) for x, y in t])) for t in tables],
+        width)
+
+
 # v0.2.23 — at the bottom, not the top: ``water_rules`` imports
 # ``interp_y_on_polyline`` from this module, which is defined by now. The
 # package ``__init__`` imports this module before ``water_rules``.
-from .water_rules import water_table_level  # noqa: E402
+from .water_rules import water_table_level, water_table_zero_points  # noqa: E402

@@ -1459,6 +1459,113 @@ def tension_crack_height_refusal(tension_crack_properties) -> Optional[Refusal]:
     return None
 
 
+def corps1_interslice_angle_refusal(advanced) -> Optional[Refusal]:
+    """Why ``advanced.corps1_interslice_angle_deg`` cannot be the
+    inclination of the interslice forces of Corps of Engineers #1, or None.
+
+    v0.2.32 (OGR Slip2D, its D544). ``None`` is the chord of the surface
+    and passes; any other value has to be a finite number of degrees above
+    -90 and below 90: at ±90 the interslice force is vertical and its
+    tangent has no value. ``bool`` is refused, as in
+    :func:`pso_max_minima_fos_refusal`. The rule reads the value alone,
+    whether or not Corps #1 is enabled: which door asks it is the
+    program's. ``not (-90 < v < 90)`` refuses NaN too.
+    """
+    value = getattr(advanced, "corps1_interslice_angle_deg", None)
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return Refusal("corps1_interslice_angle_invalid",
+                       _refusal(M.CORPS1_INTERSLICE_ANGLE_INVALID,
+                                value=value))
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return Refusal("corps1_interslice_angle_invalid",
+                       _refusal(M.CORPS1_INTERSLICE_ANGLE_INVALID,
+                                value=value))
+    if not (-90.0 < v < 90.0):
+        return Refusal("corps1_interslice_angle_invalid",
+                       _refusal(M.CORPS1_INTERSLICE_ANGLE_INVALID, value=v))
+    return None
+
+
+def ordinary_pore_force_refusal(advanced) -> Optional[Refusal]:
+    """v0.2.32 (OGR Slip2D, its D500) — a form of the pore-water force of
+    the Ordinary method that is not one of ``ORDINARY_PORE_FORCES``. A file
+    refuses it when it is read (``AdvancedSettings.from_dict``); this is
+    the rule for a value set in memory, asked by the analysis and by every
+    door that writes the setting, as :func:`optimize_technique_refusal`."""
+    from ogr_core.project.settings import ORDINARY_PORE_FORCES
+    value = getattr(advanced, "ordinary_pore_force", ORDINARY_PORE_FORCES[0])
+    if isinstance(value, str) and value in ORDINARY_PORE_FORCES:
+        return None
+    return Refusal(
+        "ordinary_pore_force_unknown",
+        _refusal(M.ORDINARY_PORE_FORCE_UNKNOWN, value=value,
+                 allowed=", ".join(ORDINARY_PORE_FORCES)))
+
+
+def janbu_gps_thrust_ratio_refusal(advanced) -> Optional[Refusal]:
+    """Why ``advanced.janbu_gps_thrust_ratio`` cannot be the line of thrust
+    of Janbu's generalized procedure, or None.
+
+    v0.2.32 (OGR Slip2D, its D501). The height of the interslice force
+    above the base of each side, as a fraction of the side's height: a
+    finite number above 0 and below 1. At 0 or 1 the force acts at the base
+    or at the top of the side, where the procedure's moment arm degenerates.
+    ``bool`` is refused, as in :func:`pso_max_minima_fos_refusal`. The rule
+    reads the value alone, whether or not the method is enabled.
+    ``not (0 < v < 1)`` refuses NaN too.
+    """
+    value = getattr(advanced, "janbu_gps_thrust_ratio", 1.0 / 3.0)
+    if isinstance(value, bool):
+        return Refusal("janbu_gps_thrust_ratio_invalid",
+                       _refusal(M.JANBU_GPS_THRUST_RATIO_INVALID,
+                                value=value))
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return Refusal("janbu_gps_thrust_ratio_invalid",
+                       _refusal(M.JANBU_GPS_THRUST_RATIO_INVALID,
+                                value=value))
+    if not (0.0 < v < 1.0):
+        return Refusal("janbu_gps_thrust_ratio_invalid",
+                       _refusal(M.JANBU_GPS_THRUST_RATIO_INVALID, value=v))
+    return None
+
+
+def support_force_at_head_refusal(support) -> Optional[Refusal]:
+    """Why ``support.force_at_head`` cannot be what that placed support
+    says, or None.
+
+    v0.2.32 (OGR Slip2D, its D500). The force applied in the slice of the
+    support's head, and not in the slice where the slip surface cuts it, is
+    the physics of an anchor with an end: its free bar passes no force to
+    the soil, its plate does. Only the types that declare
+    ``SupportType.FORCE_AT_HEAD`` (the end-anchored bolt) are of that kind;
+    a grouted tieback, a helical anchor or a nail pass force to the soil
+    along their length. On any other type the option would change nothing
+    the program can honour, so it is refused (rule 7). ``False`` passes on
+    every type; a value that is not a ``bool`` is refused.
+    """
+    from ogr_core.support.support import support_registry
+    value = getattr(support, "force_at_head", False)
+    if value is False:
+        return None
+    type_id = getattr(support, "type_id", "")
+    cls = support_registry().get(type_id)
+    if value is True and cls is not None and getattr(
+            cls, "FORCE_AT_HEAD", False):
+        return None
+    return Refusal(
+        "support_force_at_head_invalid",
+        _refusal(M.SUPPORT_FORCE_AT_HEAD_INVALID,
+                 name=(getattr(support, "name", "")
+                       or getattr(support, "id", "")),
+                 type_id=type_id, value=value))
+
+
 def lambda_range_refusal(advanced) -> Optional[Refusal]:
     """Why ``advanced.min_lambda`` cannot be the low end of the λ range of
     Spencer and GLE, or None.

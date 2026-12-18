@@ -149,7 +149,8 @@ def grid_governs(grid_value_type: Optional[GridValueType],
 
 def grid_pore_pressure(grid: WaterPressureGrid, x: float, y: float,
                        gamma_w: float, value_type: GridValueType,
-                       water_table_y: Optional[float]) -> float:
+                       water_table_y: Optional[float],
+                       zero_points: tuple = ()) -> float:
     """u [kPa] at (x, y) from the grid, clipped by the water table.
 
     ``water_table_y`` is the highest WATER TABLE over ``x``
@@ -157,8 +158,13 @@ def grid_pore_pressure(grid: WaterPressureGrid, x: float, y: float,
     below it the grid governs untouched. A piezometric line does not clip:
     it is a pressure measurement, not a free surface. Where the grid has no
     value (outside what its interpolator covers) u = 0.
+
+    ``zero_points`` -- OGR Core 0.2.32 (D543 of OGR Slip2D): the water
+    table's points of value 0 (:func:`water_table_zero_points`), which a
+    grid with ``water_table_as_data`` adds to its data. A grid without it,
+    or of total heads, ignores them.
     """
-    u = grid.pore_pressure_at(x, y, gamma_w, value_type)
+    u = grid.pore_pressure_at(x, y, gamma_w, value_type, zero_points)
     if u is None:
         return 0.0
     if water_table_y is not None and y > water_table_y:
@@ -253,6 +259,7 @@ def pore_pressure_for(
     grid_value_type: Optional[GridValueType] = None,
     use_grid: bool = True,
     water_table_y: Optional[float] = None,
+    grid_zero_points: tuple = (),
     **material_water,
 ) -> Optional[float]:
     """u [kPa] at (x, y) for a material of ``method``: the grid where it
@@ -261,11 +268,13 @@ def pore_pressure_for(
     takes ``material_water`` and says what None means).
 
     ``water_table_y`` is the highest water table over ``x``, read only to
-    clip the grid.
+    clip the grid. ``grid_zero_points`` (OGR Core 0.2.32, D543): the water
+    table's points for a grid that takes them as data
+    (:func:`water_table_zero_points`); empty, the grid reads as before.
     """
     if grid_governs(grid_value_type, grid, use_grid, method):
         return grid_pore_pressure(grid, x, y, gamma_w, grid_value_type,
-                                  water_table_y)
+                                  water_table_y, grid_zero_points)
     return material_pore_pressure(method, x, y, gamma_w=gamma_w,
                                   **material_water)
 
@@ -296,6 +305,67 @@ def water_table_level(surfaces: Iterable[Surface], x: float
     Piezometric and drawdown lines are deliberately left out.
     """
     return _highest(surfaces, _WATER_TABLE_ONLY, x)
+
+
+def water_table_zero_points(surfaces: Iterable[Surface], width: float
+                            ) -> tuple:
+    """The points ``(x, y)`` of value 0 that a grid with
+    ``water_table_as_data`` adds to its data: the water table, sampled.
+
+    OGR Core 0.2.32 (D543 of OGR Slip2D). Every vertex of every WATER TABLE
+    of ``surfaces`` and, between two vertices, a point every ``width`` /
+    ``WATER_TABLE_SAMPLES_PER_WIDTH`` (100) along the segment: a segment of
+    length L is cut into ceil(L / step) equal parts. ``width`` is the width
+    of the model (the program says what that is; in a project, the x extent
+    of the external boundary). Piezometric and drawdown lines are left out,
+    as in the clipping.
+
+    Only the points on the HIGHEST water table over their x
+    (:func:`water_table_level`) are kept: it is the one that clips the grid,
+    and a lower one is not where u = 0. A point shared by two polylines is
+    given once. Empty when there is no water table or ``width`` is not a
+    finite number above 0.
+
+    The sampling is the one measured against the reference's results
+    (Slip2D's ``_auditoria/P11d/d543_freatico_tps.py``): one point every
+    width / 100 reproduces the pore pressure of its problems 11 to 13 to
+    about 0.03 kPa rms, where without the water table it was 0.3 to 5 kPa.
+    """
+    from .water_pressure_grid import WATER_TABLE_SAMPLES_PER_WIDTH
+    surfaces = list(surfaces)
+    try:
+        width = float(width)
+    except (TypeError, ValueError):
+        return ()
+    if not (width > 0.0) or not math.isfinite(width):
+        return ()
+    step = width / WATER_TABLE_SAMPLES_PER_WIDTH
+    out: list = []
+    seen: set = set()
+    for btype, polyline in surfaces:
+        if btype not in _WATER_TABLE_ONLY:
+            continue
+        vs = [(float(v.x), float(v.y)) for v in polyline.vertices]
+        candidates: list = []
+        for (x0, y0), (x1, y1) in zip(vs[:-1], vs[1:]):
+            # The 1e-9 keeps a segment of exactly k steps at k parts when
+            # its length divided by the step rounds a hair above k.
+            m = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / step - 1e-9))
+            for k in range(m):
+                candidates.append((x0 + (x1 - x0) * k / m,
+                                   y0 + (y1 - y0) * k / m))
+        if vs:
+            candidates.append(vs[-1])
+        for x, y in candidates:
+            top = water_table_level(surfaces, x)
+            if top is not None and y < top - 1e-9 * max(1.0, abs(top)):
+                continue
+            key = (round(x, 9), round(y, 9))
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append((x, y))
+    return tuple(out)
 
 
 def ponded_water_level(surfaces: Iterable[Surface], x: float
