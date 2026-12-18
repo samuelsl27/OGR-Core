@@ -137,6 +137,8 @@ _METHOD_NAMES = {
     "janbu_simplified": "Janbu Simplified",
     "janbu": "Janbu Simplified",
     "janbu_corrected": "Janbu Corrected",
+    # OGR Core 0.2.32 (D501 of OGR Slip2D)
+    "janbu_generalized": "Janbu Generalized",
     "spencer": "Spencer",
     "gle_morgenstern_price": "GLE / Morgenstern-Price",
     "morgenstern_price": "GLE / Morgenstern-Price",

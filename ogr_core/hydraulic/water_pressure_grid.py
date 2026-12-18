@@ -41,6 +41,22 @@ Two spatial interpolation methods are provided:
       automatic fallback when the TPS system is ill-conditioned or the
       point count is large (> 300).
 
+**The water table as data** (OGR Core 0.2.32, D543 of OGR Slip2D). A
+water table is, by definition, the isobar u = 0. A grid of pore pressures
+(or of pressure heads) that does not contain it interpolates below it from
+data far away, and can give a large pressure just under it: on Slip2D's
+verification problem 12, 32 kPa at 0.2 m below the water table, where the
+hydrostatic pressure is 2 kPa. The clipping above the water table then
+leaves the pressure discontinuous across it. With
+``water_table_as_data`` on, points of value 0 sampled along the water
+table (``water_rules.water_table_zero_points``) join the grid's own data
+for the fit, so the pressure is continuous across it, and the clipping
+above it stays. Measured against the reference's own result files
+(problems 11 to 13 of Slip2D's bench), this is what it does; its help
+describes only the clipping. A grid of TOTAL heads does not take them:
+there the reference does not do it, and the water table is not a datum
+of the grid's own quantity.
+
 This module is self-contained (numpy only) and is consumed by
 ``ogr_core.hydraulic.pore_pressure`` when the project's groundwater
 method is one of the three grid types. It also defines the consumption
@@ -73,6 +89,25 @@ class GridValueType(Enum):
 #: The interpolations a grid may have, as the file writes them (OGR Core
 #: 0.2.11, D429): any other is refused when the file is read.
 INTERPOLATIONS = ("tps", "idw")
+
+#: Above this many points of its OWN the grid is read by IDW, not by the
+#: thin plate spline (the cost of the fit grows as the cube). The points a
+#: water table adds (``water_table_as_data``) are not counted: adding the
+#: water table never turns a spline into IDW (OGR Core 0.2.32, D543).
+TPS_MAX_POINTS = 300
+
+#: The value types whose grid takes the water table as data: the ones
+#: whose value on the water table is 0 (OGR Core 0.2.32, D543).
+WATER_TABLE_AS_DATA_TYPES = (GridValueType.PORE_PRESSURE,
+                             GridValueType.PRESSURE_HEAD)
+
+#: How many of the water-table points of the fit go along the width of the
+#: model: one every width / this, besides the vertices (OGR Core 0.2.32,
+#: D543; ``water_rules.water_table_zero_points``).
+WATER_TABLE_SAMPLES_PER_WIDTH = 100
+
+#: How many fits with different water tables a grid keeps.
+_ZERO_FITS_KEPT = 16
 
 
 #: What the values of the grid ARE, by groundwater method (v0.1.202).
@@ -126,12 +161,25 @@ class WaterPressureGrid:
     allow_suction: bool = False         # keep u < 0 (unsaturated) or clamp
     declared_type: Optional[GridValueType] = field(
         default=None, repr=False, compare=False)
+    # OGR Core 0.2.32 (D543 of OGR Slip2D) -- the water table joins the
+    # data of the fit as points of value 0 (see the module docstring).
+    # False in a grid built without saying, and in a file without the key:
+    # what a grid computed before this version is what it computes. The
+    # program turns it on in the grids its user CREATES. It is read only for
+    # the value types of ``WATER_TABLE_AS_DATA_TYPES`` and only when the
+    # caller hands in the water table's points (``value_at``).
+    water_table_as_data: bool = False
 
     # -- lazy TPS cache ------------------------------------------------
     _tps_weights: Optional["_np.ndarray"] = field(
         default=None, repr=False, compare=False)
     _tps_pts: Optional["_np.ndarray"] = field(
         default=None, repr=False, compare=False)
+    # The data and the fit with each set of water-table points, by that
+    # set (D543): the fit depends on the water table, which a program may
+    # move between two analyses without touching the grid.
+    _zero_fits: dict = field(default_factory=dict, repr=False,
+                             compare=False)
 
     def __post_init__(self, value_type) -> None:
         if value_type is not None:
@@ -142,12 +190,18 @@ class WaterPressureGrid:
     # Serialisation
     # ==================================================================
     def to_dict(self) -> dict:
-        return {
+        d = {
             "points": [list(p) for p in self.points],
             "interpolation": self.interpolation,
             "idw_neighbours": self.idw_neighbours,
             "allow_suction": self.allow_suction,
         }
+        # OGR Core 0.2.32 (D543) -- only when on: a grid without it is
+        # written as before, and the fingerprint of its project does not
+        # move.
+        if self.water_table_as_data:
+            d["water_table_as_data"] = True
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "WaterPressureGrid":
@@ -174,19 +228,35 @@ class WaterPressureGrid:
             interpolation=interpolation,
             idw_neighbours=int(d.get("idw_neighbours", 8)),
             allow_suction=bool(d.get("allow_suction", False)),
+            # OGR Core 0.2.32 (D543) -- a file without the key was written
+            # before the option existed: it computes what it computed.
+            water_table_as_data=bool(d.get("water_table_as_data", False)),
         )
 
     # ==================================================================
     # Interpolation of the raw grid VALUE at (x, y)
     # ==================================================================
-    def value_at(self, x: float, y: float) -> Optional[float]:
+    def value_at(self, x: float, y: float,
+                 zero_points: tuple = ()) -> Optional[float]:
+        """The grid's value at (x, y), interpolated.
+
+        ``zero_points`` -- OGR Core 0.2.32 (D543): points ``(x, y)`` where
+        the value is 0, added to the grid's own data for this reading (the
+        water table, ``water_rules.water_table_zero_points``). A point that
+        coincides with one of the grid's own is left out: the grid's value
+        stands. Empty, the grid reads as it always did. Whether a grid
+        takes them is its caller's question (:meth:`takes_water_table`);
+        this method adds what it is given.
+        """
+        if zero_points:
+            return self._value_with_zeros(x, y, tuple(zero_points))
         n = len(self.points)
         if n == 0:
             return None
         if n == 1:
             return self.points[0][2]
         method = self.interpolation
-        if method == "tps" and (_np is None or n > 300):
+        if method == "tps" and (_np is None or n > TPS_MAX_POINTS):
             method = "idw"
         if method == "tps":
             v = self._tps_value(x, y)
@@ -194,6 +264,57 @@ class WaterPressureGrid:
                 return v
             method = "idw"  # ill-conditioned system → fallback
         return self._idw_value(x, y)
+
+    def takes_water_table(self, value_type) -> bool:
+        """Does this grid, read as ``value_type``, take the water table as
+        data? Only with ``water_table_as_data`` on and for the value types
+        whose value on the water table is 0 (OGR Core 0.2.32, D543)."""
+        return (self.water_table_as_data
+                and value_type in WATER_TABLE_AS_DATA_TYPES)
+
+    def _zero_fit(self, zero_points: tuple):
+        """``(data, fit)`` with ``zero_points``: the grid's points and
+        those of value 0 that do not coincide with one of them, and the
+        thin plate spline through them (None when the grid reads by IDW or
+        the system is ill-conditioned). Kept by ``zero_points``."""
+        got = self._zero_fits.get(zero_points)
+        if got is not None:
+            return got
+        own = [(float(px), float(py), float(pv))
+               for px, py, pv in self.points]
+        xs = [p[0] for p in own] + [p[0] for p in zero_points]
+        ys = [p[1] for p in own] + [p[1] for p in zero_points]
+        scale = max(1.0, max(xs) - min(xs), max(ys) - min(ys))
+        tol = 1e-9 * scale
+        data = list(own)
+        for zx, zy in zero_points:
+            if any(abs(zx - px) <= tol and abs(zy - py) <= tol
+                   for px, py, _pv in own):
+                continue
+            data.append((float(zx), float(zy), 0.0))
+        fit = None
+        # The limit counts the grid's own points only (TPS_MAX_POINTS).
+        if (self.interpolation == "tps" and _np is not None
+                and 1 < len(own) <= TPS_MAX_POINTS):
+            from ogr_core.interpolation import tps_fit
+            fit = tps_fit(data)
+        if len(self._zero_fits) >= _ZERO_FITS_KEPT:
+            self._zero_fits.clear()
+        self._zero_fits[zero_points] = (data, fit)
+        return data, fit
+
+    def _value_with_zeros(self, x: float, y: float,
+                          zero_points: tuple) -> Optional[float]:
+        if not self.points:
+            return None
+        data, fit = self._zero_fit(zero_points)
+        if fit is not None:
+            from ogr_core.interpolation import tps_value
+            return tps_value(fit, x, y)
+        # IDW, chosen or the spline's fallback (too many points of its own,
+        # an ill-conditioned system): the water table is data for it too.
+        from ogr_core.interpolation import idw_value
+        return idw_value(data, x, y, neighbours=self.idw_neighbours)
 
     # ------------------------------------------------------------------
     def _ensure_tps(self) -> bool:
@@ -230,13 +351,21 @@ class WaterPressureGrid:
     # Pore pressure at (x, y)
     # ==================================================================
     def pore_pressure_at(self, x: float, y: float, gamma_w: float,
-                         value_type: GridValueType) -> Optional[float]:
+                         value_type: GridValueType,
+                         zero_points: tuple = ()) -> Optional[float]:
         """u [kPa] at (x, y), converting the grid value as ``value_type``
         says: total head H gives gamma_w (H - y), pressure head P gives
         gamma_w P, pore pressure is u itself. ``value_type`` is the
         groundwater method's (:func:`value_type_for_method`). Suction
-        (u < 0) is clamped to zero unless ``allow_suction`` is set."""
-        v = self.value_at(x, y)
+        (u < 0) is clamped to zero unless ``allow_suction`` is set.
+
+        ``zero_points`` -- OGR Core 0.2.32 (D543): the water table's
+        points (``water_rules.water_table_zero_points``). They join the
+        data only when this grid takes them (:meth:`takes_water_table`);
+        otherwise they are ignored, so a caller may always hand them in."""
+        if zero_points and not self.takes_water_table(value_type):
+            zero_points = ()
+        v = self.value_at(x, y, zero_points)
         if v is None:
             return None
         if value_type == GridValueType.TOTAL_HEAD:

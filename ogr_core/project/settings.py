@@ -36,6 +36,14 @@ class LEMMethod(Enum):
     LOWE_KARAFIATH = "lowe_karafiath"
     # v0.1.464 (D357) -- Sarma's method with non-vertical slices.
     SARMA = "sarma"
+    # OGR Core 0.2.32 (D501 of OGR Slip2D, the owner's decision of
+    # 2026-12-18) -- Janbu's generalized procedure of slices (Janbu 1973,
+    # "Slope stability computations", in Hirschfeld and Poulos, eds.,
+    # Embankment-Dam Engineering): force equilibrium of every slice and
+    # moment equilibrium about an assumed line of thrust
+    # (``AdvancedSettings.janbu_gps_thrust_ratio``). The method lives in
+    # each program; the core names it.
+    JANBU_GENERALIZED = "janbu_generalized"
 
 
 class GroundwaterMethod(Enum):
@@ -1338,6 +1346,14 @@ class SeismicAnalysisSettings:
 #: from here; it cannot define one of its own.
 MIN_LAMBDA_FLOOR = -1.5
 
+#: OGR Core 0.2.32 (D500 of OGR Slip2D) -- the values of
+#: ``AdvancedSettings.ordinary_pore_force``, the first the default.
+ORDINARY_PORE_FORCES = ("turnbull_hvorslev", "side_water_thrusts")
+
+#: OGR Core 0.2.32 (D501 of OGR Slip2D) -- the default of
+#: ``AdvancedSettings.janbu_gps_thrust_ratio``.
+JANBU_GPS_THRUST_RATIO_DEFAULT = 1.0 / 3.0
+
 
 @dataclass
 class AdvancedSettings:
@@ -1521,6 +1537,42 @@ class AdvancedSettings:
     # No migration: a block without the key reads the default, True.
     zero_strength_in_tension: bool = True
 
+    # OGR Core 0.2.32 (D544 of OGR Slip2D) -- the inclination of the
+    # interslice forces of Corps of Engineers #1, in degrees, the same for
+    # every surface; None is the chord from the entry to the exit of the
+    # surface, the method's own definition and what it computed until now.
+    # Positive in the sense of the chord of a failure from left to right;
+    # the program mirrors it with the direction of failure, as it does the
+    # chord. The reference's help offers "a user-defined interslice force
+    # angle", and USACE EM 1110-2-1902 (2003), appendix G, p. G-9, uses one:
+    # 19.4 degrees, parallel to the average embankment slope (2.84:1).
+    #
+    # THE CORE DOES NOT APPLY IT (the method lives in each program), and
+    # ``rules.corps1_interslice_angle_refusal`` says which values are an
+    # angle. Here for the reason ``zero_strength_in_tension`` is: a program
+    # pinned to an older core still opens the file. Written only when set.
+    corps1_interslice_angle_deg: Optional[float] = None
+    # OGR Core 0.2.32 (D500 of OGR Slip2D, the owner's decision of
+    # 2026-12-18) -- how the Ordinary (Fellenius) method takes the pore
+    # water: ``ORDINARY_PORE_FORCES``. "turnbull_hvorslev", the default and
+    # what it computed until now: N' = W cos a - u l cos^2 a (Turnbull and
+    # Hvorslev 1967), no force on the sides. "side_water_thrusts": the
+    # equilibrium normal to the base with the water thrusts on the two sides
+    # of the slice and the effective interslice forces neglected,
+    # N' = W cos a - u l + (U_L - U_R) sin a. With a horizontal water table
+    # the two coincide. Read by each program's method; refused, when it is
+    # none of those, by ``rules.ordinary_pore_force_refusal`` and, in a
+    # file, when the file is read. Written only when it is not the default.
+    ordinary_pore_force: str = ORDINARY_PORE_FORCES[0]
+    # OGR Core 0.2.32 (D501 of OGR Slip2D, the owner's decision of
+    # 2026-12-18) -- the line of thrust of Janbu's generalized procedure of
+    # slices (``LEMMethod.JANBU_GENERALIZED``; Janbu 1973): the height of
+    # the interslice force above the base of each side, as a fraction of
+    # the side's height. 1/3 is the value of the sources. Read by the
+    # program's method; ``rules.janbu_gps_thrust_ratio_refusal`` says which
+    # values are a ratio (0 < r < 1). Written only when it is not 1/3.
+    janbu_gps_thrust_ratio: float = JANBU_GPS_THRUST_RATIO_DEFAULT
+
     @classmethod
     def from_dict(cls, data: dict) -> "AdvancedSettings":
         """Read a stored block, migrating the two mistaken defaults.
@@ -1613,6 +1665,16 @@ class AdvancedSettings:
         for key, old, new in rules:
             if key in data and abs(float(data[key]) - old) < 1e-12:
                 data[key] = new
+        # OGR Core 0.2.32 (D500 of OGR Slip2D) -- a form of the Ordinary
+        # method this build does not know is refused by its code, as the
+        # grid's interpolation (D429): read as the default it would compute
+        # another number without a word.
+        if "ordinary_pore_force" in data:
+            value = data["ordinary_pore_force"]
+            if value not in ORDINARY_PORE_FORCES:
+                from ..file_messages import value_unknown
+                raise value_unknown("ordinary_pore_force", value,
+                                    ORDINARY_PORE_FORCES)
         known = {f for f in cls.__dataclass_fields__}
         return cls(**{k: v for k, v in data.items() if k in known})
 
@@ -1750,6 +1812,18 @@ class ProjectSettings:
         # when on, for the same reason.
         if not search.get("pso_convex_only"):
             search.pop("pso_convex_only", None)
+        advanced = asdict(self.advanced)
+        # v0.2.32 (D544, D500 and D501 of OGR Slip2D) -- the Corps #1
+        # angle, the form of the Ordinary method and the line of thrust of
+        # Janbu's generalized procedure, only when they are not the
+        # default, for the same reason.
+        if advanced.get("corps1_interslice_angle_deg") is None:
+            advanced.pop("corps1_interslice_angle_deg", None)
+        if advanced.get("ordinary_pore_force") == ORDINARY_PORE_FORCES[0]:
+            advanced.pop("ordinary_pore_force", None)
+        if (advanced.get("janbu_gps_thrust_ratio")
+                == JANBU_GPS_THRUST_RATIO_DEFAULT):
+            advanced.pop("janbu_gps_thrust_ratio", None)
         out = {
             "units": self.units.to_dict(),
             "methods": methods,
@@ -1761,7 +1835,7 @@ class ProjectSettings:
             "design_standard": {
                 k: v for k, v in asdict(self.design_standard).items()
                 if k != "PRESETS"},
-            "advanced": asdict(self.advanced),
+            "advanced": advanced,
             "seismic": asdict(self.seismic),
             "summary": asdict(self.summary),
             "max_materials": self.max_materials,
