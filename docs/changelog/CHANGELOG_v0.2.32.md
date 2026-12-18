@@ -214,6 +214,7 @@ Mutantes, a mano, contra esos 52 tests:
 |---|---|
 | Los dos archivos nuevos | 52 de 52 |
 | Suite del núcleo entera, `--jobs 4` (Windows), con el cambio | 1485 de 1485 |
+| Suite del núcleo entera, `--jobs 4` (Windows), con el número 0.2.32 y este changelog | 1485 de 1485, código 0 |
 
 Los programas, con su comando de publicar y `--dev-core`, contra `877c077` (regla 8):
 
@@ -221,3 +222,15 @@ Los programas, con su comando de publicar y `--dev-core`, contra `877c077` (regl
 |---|---|
 | OGR Slip2D `b35fa8a` (0.1.583, fija `v0.2.31`) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla (Windows), el 2026-12-18 | 8149 casos: 8140 pasan, **7 fallan**, 2 saltados, ninguna fuga. La cabecera dice `shared: ogr_core 0.2.32.dev0 … @ 877c077` y `DEV CORE`. Los siete son los de la sección 0: Slip2D todavía no registra lo nuevo. Su árbol estaba limpio antes y después |
 | OGR FEM2D `5a0ac34` (0.0.179, fija `v0.2.26`) **entera**, con `--jobs 8`, `--dev-core` y fuera de pantalla (Windows), el 2026-12-18 | 2968 casos: 2967 pasan, 1 falla. La cabecera dice `@ 877c077` y `DEV CORE`. El fallo es un cronómetro de su interfaz, `test_gui_interpret_v0015.py::test_case_005` (primer dibujo 1,25 s, tope 1,0 s, con ocho procesos en la máquina), que no pasa por nada de este cambio; ese archivo solo, contra el mismo núcleo: 19 de 19 (0,65 a 0,88 s). El mismo commit y el árbol limpio antes y después |
+
+| OGR Slip2D `b61412c` (sus registros de lo nuevo, condicionados a que el núcleo lo tenga) **entera**, con `--jobs 4`, `--dev-core` y fuera de pantalla (Windows), contra `9032948`, el 2026-12-18 | 8150 casos: 8148 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. La cabecera dice `shared: ogr_core 0.2.32.dev0 … @ 9032948` y `DEV CORE`. El mismo commit y el árbol limpio antes y después. Slip2D midió lo mismo con la `v0.2.31` fijada |
+
+Slip2D registró lo nuevo antes de la etiqueta del núcleo, como en la v0.2.30 y la v0.2.31, y la
+regla 8 se corrió sobre ese commit. En ese commit Slip2D encontró un octavo test,
+`test_the_method_names_are_the_engines`, que solo fallaba al arreglar los otros siete; ahora compara
+con el motor los métodos que el motor ya tiene. `janbu_generalized` sale en su página de métodos
+atenuado, como «todavía no implementado», hasta que lo tenga el motor (regla 7). Slip2D cablea los
+cuatro campos al subir la fijación.
+
+`9032948` tiene el `ogr_core` de esta versión (el de `877c077`). El commit que lo sigue solo
+cambia este changelog y el número de versión.
