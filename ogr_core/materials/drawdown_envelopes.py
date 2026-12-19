@@ -131,46 +131,30 @@ def composite_strength(
     c_eff: float,
     phi_eff_deg: float,
 ) -> float:
-    """Corps of Engineers (1970) composite envelope: ``min(R, effective)``.
+    """The undrained strength capped by the drained one.
 
-    The undrained strength, capped by the drained strength available at
-    ``sigma_eff``. The stated purpose of the cap is to avoid leaning on
-    strengths that can only be sustained by negative pore pressures.
+    Returns ``min(tau_undrained, c' + σ'·tan φ')`` with σ' = ``sigma_eff``
+    (a negative value counts as zero). The cap keeps an analysis from
+    leaning on undrained strengths that only negative pore pressures could
+    sustain.
 
-    **Which effective stress goes in, and why it is the one AFTER the
-    drawdown** (v0.1.69). Until this version both branches were evaluated
-    at the effective stress from before it, σ'_fc, and the Corps' own
-    worked example in Appendix G came out 9.6 % low — 1.220 against a
-    referee value of 1.35 on a fixed circle. The reason is visible slice
-    by slice: under a 100 ft reservoir the pre-drawdown effective stress
-    near the toe is almost nothing (σ'_fc ≈ 200 psf), so for a soil with
-    c' = 0 the drained branch collapses to ≈ 115 psf against 1257 psf
-    from the R envelope, and it governed 31 of 50 slices. Pilarcitos
-    could not have caught it: there the two lines cross at σ ≈ 104 psf,
-    so the cap never bites and the case reproduces either way.
+    Which effective stress goes in is the caller's decision, and it is
+    what tells apart the two procedures that use this envelope:
 
-    Taking the drained strength at the POST-drawdown effective stress
-    reproduces both published cases — Appendix G 1.334 against 1.35
-    (−1.2 %), Pilarcitos 0.838 against 0.824 (+1.7 %) — and it is the
-    consistent reading: the negative pore pressures the cap exists to
-    distrust would arise after the drawdown, not during consolidation, so
-    comparing against the consolidation stress compares two states that
-    never coexist. It also leaves the Corps procedure differing from
-    Duncan-Wright-Wong in exactly one thing, the undrained envelope (R
-    directly against K_c = 1 interpolated by K_c), which is what the
-    reference says distinguishes them.
+    * Corps of Engineers (1970), two stages: the composite envelope, the
+      lower of the R and S envelopes, read for the second stage at the
+      effective consolidation stress σ'_fc of the first (EM 1110-2-1902,
+      Appendix G, G-2b(2); worked example G-5(2)(c)-(d) and Figure G-8).
+      ``tau_undrained`` is the R envelope at σ'_fc and ``sigma_eff`` is
+      σ'_fc itself. There is no third stage.
+    * Duncan, Wright and Wong (1990), third stage: the drained strength at
+      the effective normal stress after the drawdown,
+      σ'_d = N/l − u, with u the pore pressure of the drawn-down level
+      (EM 1110-2-1902, Appendix G, G-3d, Eqs. G-13 and G-14).
 
-    The cap is still what makes this the most conservative of the three
-    procedures: on Pilarcitos it gives ≈ 0.84 where the other two give
-    ≈ 1.05.
-
-    v0.1.70 — the caller iterates this to a fixed point. Capping a slice
-    lowers the factor of safety, which moves the normal it is read at,
-    which moves the cap; one pass leaves the answer depending on where
-    the iteration stopped. Converged, both Appendix G cases land within
-    0.2 % of their published values instead of 1 % below. See
-    ``ogr_slip2d.rapid_drawdown.CAP_RELAXATION`` for the measurement and
-    for what the reference says, which is a single substitution.
+    The function is pointwise. In the second use σ'_d depends on the
+    factor of safety that the cap itself lowers, so a caller that wants a
+    consistent answer iterates it; that iteration is the caller's.
     """
     drained = c_eff + max(0.0, sigma_eff) * math.tan(
         math.radians(phi_eff_deg))
