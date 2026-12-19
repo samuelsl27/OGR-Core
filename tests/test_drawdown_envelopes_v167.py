@@ -178,17 +178,15 @@ class TestTheEnvelopeSurvivesASave:
 
 
 class TestCompositeEnvelope:
-    """Corps of Engineers (1970): the undrained strength, drained-capped.
+    """The undrained strength capped by the drained one.
 
-    v0.1.69 — this used to take both branches at the SAME stress, the
-    effective one from before the drawdown. The Corps' own worked example
-    in Appendix G says otherwise: at σ'_fc the drained branch collapses
-    wherever a deep reservoir has squeezed the effective stress towards
-    zero, and the example came out 9.6 % low. The cap now uses the
-    effective stress AFTER the drawdown, which is the state the negative
-    pore pressures it distrusts would belong to. See
-    ``test_drawdown_usace_v169`` for the two published numbers that
-    settle it and ``composite_strength`` for the derivation.
+    ``composite_strength`` is ``min(tau_undrained, c' + σ'·tan φ')`` at
+    whatever effective stress the caller passes: σ'_fc for the Corps of
+    Engineers (1970) composite envelope, σ'_d after the drawdown for the
+    third stage of Duncan, Wright and Wong (1990). Its docstring cites
+    both to EM 1110-2-1902, Appendix G. The published factors of safety
+    that settle which stress each procedure uses are tested by the
+    program that runs them.
     """
 
     def test_it_is_the_minimum_of_the_two(self):
