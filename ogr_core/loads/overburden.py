@@ -147,10 +147,21 @@ def _column_weight(
                           if mats[j] is not None), None)
         mats[i] = below
 
+    # v0.2.34 (D506 of OGR Slip2D) -- and with NO band of soil to take it
+    # from, the material of the base. A ground that rises sharply inside a
+    # slice lifts the mean elevation above the ground at ``x``: a column of
+    # one band then has its midpoint in the air and weighed 0, while the
+    # same ground made of one material (the shortcut above) weighed gamma
+    # times its area. Asked only here, so no other column pays for it.
+    if mats[0] is None and project.materials:
+        base = project.materials_at([(x, y_bottom)])[0]
+        mats = [base] * len(bands)
+
     total = 0.0
     for (lo, hi), mat in zip(bands, mats):
         if mat is None:
-            # v0.1.143 — a project with no materials at all. This used to
+            # v0.1.143 — a project with no materials at all, or no soil
+            # at the base of the column either (v0.2.34). This used to
             # weigh the band at 20.0 kN/m3, a number belonging to nothing
             # in the model and indistinguishable from a real unit weight;
             # with no material there is no soil, and no soil weighs
