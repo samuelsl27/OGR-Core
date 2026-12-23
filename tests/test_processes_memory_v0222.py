@@ -24,8 +24,11 @@ sixteen processes ran past the machine's memory (``BrokenProcessPool``).
 3. **The peak of a worker** (rule 1: against an amount known beforehand,
    not against what the code gives today): a worker of a real pool holds
    256 MiB of written float64, and its peak grows by at least that much
-   less 5 %. On Linux that is also the kibibytes of ``ru_maxrss`` read as
+   less 5 %. On Linux that is also the kibibytes of ``/proc`` read as
    such: read as bytes, the growth would be 1024 times too small.
+   v0.2.34: and it is the worker's own, not its parent's. On Linux a worker
+   that had held nothing gave the peak of the process that opened the pool,
+   enough to cut a pool that fitted.
 4. **The count** (rule 7): each argument moves it, with cases worked out by
    hand; never below one, and a count that cannot be checked is not cut.
 """
@@ -100,6 +103,19 @@ class TestTheReaders:
         assert _maxrss_bytes(1000, platform="linux") == 1_024_000
         assert _maxrss_bytes(1000, platform="freebsd14") == 1_024_000
         assert _maxrss_bytes(1000, platform="darwin") == 1000
+
+    def test_the_own_peak_of_a_linux_worker(self):
+        """v0.2.34, by hand: 100 kB private now, and 200 kB given back since
+        the peak (1000 - 800): 300 kB. The 700 kB it shares do not count."""
+        from ogr_core.processes import _worker_peak
+        status = ("Name:\tpython\nVmPeak:\t  900000 kB\n"
+                  "VmHWM:\t    1000 kB\nVmRSS:\t     800 kB\n")
+        rollup = ("55d0-7ffc ---p 00000000 00:00 0    [rollup]\n"
+                  "Rss:                 800 kB\nShared_Clean:        700 kB\n"
+                  "Private_Clean:        10 kB\nPrivate_Dirty:        90 kB\n")
+        assert _worker_peak(status, rollup) == 300 * 1024
+        assert _worker_peak(status, "Rss: 800 kB\n") is None
+        assert _worker_peak("Name:\tpython\n", rollup) is None
 
 
 # ----------------------------------------------------------------------
@@ -189,6 +205,24 @@ class TestThePeakOfAWorker:
         assert held == nbytes // 8
         assert before is not None and after is not None
         assert after - before >= 0.95 * nbytes, (before, after)
+
+    def test_it_is_not_its_parent_s(self):
+        """v0.2.34: this process holds 768 MiB while the worker starts, and a
+        worker that holds nothing says less than half of that, however it is
+        started (on Linux, every way there is)."""
+        import multiprocessing as mp
+        from concurrent.futures import ProcessPoolExecutor
+        import _process_targets as T
+        nbytes = 768 * MiB
+        ways = (mp.get_all_start_methods() if sys.platform == "linux"
+                else [mp.get_start_method()])
+        block = bytearray(b"x") * nbytes        # written: resident
+        said = {}
+        for way in ways:
+            with ProcessPoolExecutor(1, mp_context=mp.get_context(way)) as ex:
+                said[way] = ex.submit(T.peak_alone).result(timeout=120)
+        assert len(block) == nbytes
+        assert all(0 < v < 0.5 * nbytes for v in said.values()), said
 
 
 # ----------------------------------------------------------------------
