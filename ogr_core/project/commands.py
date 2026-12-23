@@ -34,6 +34,13 @@ class Command(ABC):
 
     description: str = ""
 
+    #: v0.2.34 (D510 of OGR Slip2D) -- True when the last undo or redo of
+    #: this command did not find what it had to take away, so nothing was
+    #: taken. A program reads it to say so instead of "Undone". Set by
+    #: :meth:`AddBoundaryCommand.undo` and
+    #: :meth:`RemoveBoundaryCommand.execute`; a macro answers for its children.
+    missing: bool = False
+
     @abstractmethod
     def execute(self, project: Project) -> None: ...
 
@@ -80,11 +87,13 @@ class AddBoundaryCommand(Command):
             self.description = add_boundary_step_name(self.boundary.btype)
 
     def execute(self, project: Project) -> None:
+        self.missing = False
         project.add_boundary(self.boundary)
 
     def undo(self, project: Project) -> None:
         # OGR Core 0.2.14 (D445) -- this boundary, by identity: by its id
         # it took away every boundary sharing it
+        self.missing = not any(b is self.boundary for b in project.boundaries)
         project.remove_boundary(self.boundary)
 
 
@@ -107,9 +116,11 @@ class RemoveBoundaryCommand(Command):
             # boundary with its id, ONE, as before
             self._index = next((i for i, b in enumerate(project.boundaries)
                                 if b.id == self.boundary.id), None)
+            self.missing = self._index is None
             if self._index is not None:
                 project.remove_boundary(project.boundaries[self._index])
             return
+        self.missing = False
         project.remove_boundary(self.boundary)
 
     def undo(self, project: Project) -> None:
@@ -119,6 +130,7 @@ class RemoveBoundaryCommand(Command):
         # later edit by index lands elsewhere), and it blocked sharing this
         # stack with an agent's snapshots, which restore the list as it
         # was.
+        self.missing = False
         project.add_boundary(self.boundary)
         last = len(project.boundaries) - 1
         if self._index is not None and self._index < last:
@@ -295,6 +307,13 @@ class MacroCommand(Command):
     children: list[Command] = field(default_factory=list)
     description: str = "Macro"
 
+    @property
+    def missing(self) -> bool:
+        """Whether a child did not find what it had to take away (v0.2.34,
+        D510). The stack hands back the macro, not its children: OGR Slip2D
+        deletes a boundary with a macro of its links and the boundary."""
+        return any(c.missing for c in self.children)
+
     def execute(self, project: Project) -> None:
         for c in self.children:
             c.execute(project)
@@ -327,28 +346,112 @@ HEAVY_ATTRS: tuple[str, ...] = ("fem_mesh", "seepage_result",
                                 "transient_initial_result")
 
 
-def capture_state(project: Project, attrs=LIGHT_ATTRS) -> dict:
-    """Deep copies of ``attrs``, detached from the live project."""
+class CapturedState(dict):
+    """``{attribute: deep copy}``, and in ``refs`` the objects the copies
+    were made of: the elements of a list, or the value itself when the
+    attribute is not a list.
+
+    v0.2.34 (D510 of OGR Slip2D). With the copies alone a restored model had
+    other objects, and a command holding its own (``AddBoundaryCommand``,
+    which looks for its boundary by identity, D445) no longer found it.
+    """
+
+    def __init__(self, values=(), refs: Optional[dict] = None) -> None:
+        super().__init__(values)
+        self.refs: dict = dict(refs or {})
+
+    def only(self, attrs) -> "CapturedState":
+        """The part of the state that ``attrs`` names."""
+        return CapturedState({a: self[a] for a in attrs},
+                             {a: self.refs[a] for a in attrs})
+
+
+def _refs_of(value):
+    """The objects of an attribute: the elements of a list, in a list that
+    later edits do not move, or the value itself."""
+    return list(value) if isinstance(value, list) else value
+
+
+def _same_objects(a, b) -> bool:
+    """Whether two :func:`_refs_of` results are the same objects."""
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(x is y for x, y in zip(a, b))
+    return a is b
+
+
+#: ``Py_TPFLAGS_HEAPTYPE``: set on a class written in Python.
+_PYTHON_CLASS = 1 << 9
+
+
+def _refillable(obj) -> bool:
+    """Whether everything ``obj`` holds is in its ``__dict__`` and may be
+    written: not a frozen dataclass, nor a class with slots, nor one derived
+    from a built-in or compiled type (a ``str``, an array), whose content is
+    elsewhere."""
+    if getattr(getattr(obj, "__dataclass_params__", None), "frozen", False):
+        return False
+    return hasattr(obj, "__dict__") and all(
+        k.__flags__ & _PYTHON_CLASS and not k.__dict__.get("__slots__")
+        for k in type(obj).__mro__ if k is not object)
+
+
+def _refill(obj, value):
+    """``obj`` itself with the content of ``value``, a copy nobody else
+    holds; ``value`` when ``obj`` cannot take it (:func:`_refillable`)."""
+    if obj is value or type(obj) is not type(value):
+        return value
+    if type(obj) is dict:
+        obj.clear()
+        obj.update(value)
+        return obj
+    if _refillable(obj):
+        content = dict(vars(value))
+        vars(obj).clear()
+        vars(obj).update(content)
+        return obj
+    return value
+
+
+def capture_state(project: Project, attrs=LIGHT_ATTRS) -> CapturedState:
+    """Deep copies of ``attrs``, detached from the live project, with the
+    objects they were made of beside them (:class:`CapturedState`)."""
     import copy
 
-    return {a: copy.deepcopy(getattr(project, a)) for a in attrs}
+    return CapturedState(
+        {a: copy.deepcopy(getattr(project, a)) for a in attrs},
+        {a: _refs_of(getattr(project, a)) for a in attrs})
 
 
 def restore_state(project: Project, state: dict) -> None:
     """Write a :func:`capture_state` result back onto the SAME project.
 
     Onto the same object, never a replacement: the interface, the canvas
-    and an agent's handle all hold a reference to it. Each attribute gets a
-    fresh copy so the stored state can be restored again (undo, redo, undo)
-    without aliasing what the model now holds. Region and bounding-box
-    caches are dropped, because they are keyed by content and a restored
-    list is a different list.
+    and an agent's handle all hold a reference to it. The same goes, since
+    v0.2.34 (D510), for what the project holds: each element of a list, and
+    each value that is not a list, is the object that was captured, with the
+    captured content put back in it. One that cannot be written
+    (:func:`_refillable`), or a ``state`` without ``refs``, is restored as a
+    copy. The content is copied each time, so the stored state can be
+    restored again (undo, redo, undo) without aliasing what the model now
+    holds. Region and bounding-box caches are dropped, because they are
+    keyed by content and a restored list is a different list; and the ponding
+    cache, because it is keyed by the mesh OBJECT, which now survives the
+    undo of an edit that moved its nodes in place.
     """
     import copy
 
-    for a, value in state.items():
-        setattr(project, a, copy.deepcopy(value))
+    refs = getattr(state, "refs", {})
+    for a, stored in state.items():
+        value = copy.deepcopy(stored)
+        if a in refs:
+            held = refs[a]
+            if isinstance(value, list) and isinstance(held, list):
+                value = [_refill(o, v) for o, v in zip(held, value)]
+            else:
+                value = _refill(held, value)
+        setattr(project, a, value)
     project.invalidate_regions_cache()
+    project._fea_ponding_cache = None
     project._notify("model_restored")
 
 
@@ -375,8 +478,9 @@ class SnapshotCommand(Command):
                             else str(description))
         self.attrs = tuple(attrs)
         self._mutate = mutate
-        self._before: Optional[dict] = None
-        self._after: Optional[dict] = None
+        self._before: Optional[CapturedState] = None
+        self._after: Optional[CapturedState] = None
+        self._diff: Optional[tuple] = None
         #: What ``mutate`` returned the first time it ran.
         self.result = None
         #: Attributes the last undo or redo left alone because something
@@ -389,7 +493,8 @@ class SnapshotCommand(Command):
             try:
                 self.result = self._mutate(project)
             except BaseException:
-                restore_state(project, self._before)
+                restore_state(project, self._before.only(
+                    self._touched_now(project)))
                 raise
             self._after = capture_state(project, self.attrs)
             self._mutate = None
@@ -410,10 +515,49 @@ class SnapshotCommand(Command):
         return [snap[attr] for snap in (self._before, self._after)
                 if snap and attr in snap]
 
-    def _restore_where(self, project: Project, expect: dict,
-                       target: dict) -> list:
-        """Restore ``target`` for the attributes still as ``expect``
-        left them; return the ones something else changed since.
+    def _changes(self) -> tuple[list, list]:
+        """``(content, objects)``: the attributes whose content the edit
+        changed, and those it only gave other objects with the same content.
+
+        v0.2.34 (D510). An undo restores both: with the second left out, a
+        script that swaps the boundaries for equal ones would leave the
+        command before it without its own. Worked out once; neither capture
+        changes after the edit.
+        """
+        if self._before is None or self._after is None:
+            return [], []
+        if self._diff is None:
+            before, after = self._before, self._after
+            content = [a for a in self.attrs
+                       if _state_key({a: before[a]})
+                       != _state_key({a: after[a]})]
+            objects = [a for a in self.attrs if a not in content
+                       and not _same_objects(before.refs[a], after.refs[a])]
+            self._diff = (content, objects)
+        return self._diff
+
+    def _touched_now(self, project: Project) -> list:
+        """The attributes a failed edit left different from ``_before``. One
+        that cannot even be read back counts as different: the edit may have
+        left anything there, and its own error is the one to raise."""
+        out = []
+        for a in self.attrs:
+            try:
+                same = (_same_objects(_refs_of(getattr(project, a)),
+                                      self._before.refs[a])
+                        and _state_key({a: getattr(project, a)})
+                        == _state_key({a: self._before[a]}))
+            except Exception:  # noqa: BLE001
+                same = False
+            if not same:
+                out.append(a)
+        return out
+
+    def _restore_where(self, project: Project, expect: CapturedState,
+                       target: CapturedState) -> list:
+        """Restore ``target`` for the attributes this step changed that are
+        still as ``expect`` left them; return the ones something else changed
+        since.
 
         v0.1.203 (spec 008, F4). With the window's stack shared with an
         agent, a snapshot is undone after edits that went through no
@@ -423,15 +567,21 @@ class SnapshotCommand(Command):
         holds what this command left is put back; one that another hand
         changed since is kept, and named in ``kept``. With nothing in
         between (the usual case) it is exactly the old undo.
+
+        v0.2.34 (D510) -- an attribute this step did not change is left
+        alone: it is not restored, and not in ``kept`` either.
         """
-        restore, kept = {}, []
+        content, objects = self._changes()
+        restore, kept = [], []
         for a in self.attrs:
+            if a not in content and a not in objects:
+                continue
             now = _state_key({a: getattr(project, a)})
             if now == _state_key({a: expect[a]}):
-                restore[a] = target[a]
-            else:
+                restore.append(a)
+            elif a in content:
                 kept.append(a)
-        restore_state(project, restore)
+        restore_state(project, target.only(restore))
         return kept
 
     def rollback(self, project: Project) -> None:
@@ -439,17 +589,12 @@ class SnapshotCommand(Command):
         is NOT going to be a step: a dialog that wrote into the model while
         open and was then cancelled (v0.1.301, D306).
 
-        Unlike :meth:`undo`, the attributes the edit left alone keep their
-        objects: a cancelled dialog that wrote nothing must not swap
-        ``project.settings`` for a copy under whoever holds it.
+        Unlike :meth:`undo`, it does not ask whether something else changed
+        them since, and an edit that changed nothing notifies nothing.
         """
-        if self._before is None or self._after is None:
-            return
-        changed = {a: self._before[a] for a in self.attrs
-                   if _state_key({a: self._before[a]})
-                   != _state_key({a: self._after[a]})}
-        if changed:
-            restore_state(project, changed)
+        content, objects = self._changes()
+        if content or objects:
+            restore_state(project, self._before.only(content + objects))
 
     @property
     def changed(self) -> bool:
@@ -459,9 +604,7 @@ class SnapshotCommand(Command):
         deep copies of the same model are equal in content and never equal
         as objects.
         """
-        if self._before is None or self._after is None:
-            return False
-        return _state_key(self._before) != _state_key(self._after)
+        return bool(self._changes()[0])
 
 
 def _state_key(state: dict):
