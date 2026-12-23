@@ -51,6 +51,12 @@ def square(x):
     return x * x
 
 
+def peak_alone():
+    """The worker's ``peak_memory()``, having held nothing (v0.2.34)."""
+    from ogr_core.processes import peak_memory
+    return peak_memory()
+
+
 def peak_around(nbytes: int):
     """The worker's ``peak_memory()`` before and after it holds ``nbytes``
     of written float64 (v0.2.22): what a worker returns with its task."""
