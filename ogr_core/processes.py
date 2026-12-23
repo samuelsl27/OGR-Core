@@ -253,6 +253,49 @@ def _maxrss_bytes(maxrss: int, platform: Optional[str] = None) -> int:
     return int(maxrss) if platform == "darwin" else int(maxrss) * 1024
 
 
+def _read_kib(text: str, *names) -> Optional[int]:
+    """The sum, in bytes, of the lines ``names`` of a ``/proc`` text that
+    gives kibibytes (``VmHWM:   1000 kB``); None when one is missing."""
+    found = {}
+    for line in text.splitlines():
+        name, _, value = line.partition(":")
+        if name in names:
+            found[name] = int(value.split()[0]) * 1024
+    return sum(found.values()) if len(found) == len(names) else None
+
+
+def _worker_peak(status: str, rollup: str) -> Optional[int]:
+    """The most memory of its OWN a Linux process has held, from its
+    ``/proc/self/status`` and ``/proc/self/smaps_rollup``: the private pages
+    it has now, plus what it has given back since its peak
+    (``VmHWM - VmRSS``).
+
+    The pages it shares are left out, because one more worker does not cost
+    them: a forked worker starts with every page of its parent, counted in
+    its resident memory and in its peak. One it writes to becomes a private
+    copy, and counts."""
+    private = _read_kib(rollup, "Private_Clean", "Private_Dirty")
+    peak = _read_kib(status, "VmHWM")
+    now = _read_kib(status, "VmRSS")
+    if private is None or peak is None or now is None:
+        return None
+    return private + max(0, peak - now)
+
+
+def _linux_worker_peak() -> Optional[int]:
+    """:func:`_worker_peak` of this process; None when it cannot be read (a
+    kernel older than 4.14 has no ``smaps_rollup``)."""
+    try:
+        with open("/proc/self/status", encoding="ascii",
+                  errors="replace") as f:
+            status = f.read()
+        with open("/proc/self/smaps_rollup", encoding="ascii",
+                  errors="replace") as f:
+            return _worker_peak(status, f.read())
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 def _windows_peak_pagefile() -> Optional[int]:
     """``PeakPagefileUsage`` of this process (``GetProcessMemoryInfo``), in
     bytes; None when the call fails."""
@@ -298,8 +341,13 @@ def peak_memory() -> Optional[int]:
       It counts the buffers of every BLAS thread (about 1.5 GB with NumPy
       and SciPy on 32 logical processors, about 40 MB with
       ``OPENBLAS_NUM_THREADS=1``).
-    * Unix: ``ru_maxrss`` of ``resource.getrusage``, the peak of its
-      resident memory.
+    * Linux, in a worker: its own pages (:func:`_worker_peak`). It was
+      ``ru_maxrss`` until v0.2.33, which there counts the parent too: a
+      forked worker shares its pages, and one started by ``exec`` keeps its
+      peak. Measured: a worker of 16 MB whose parent had held 2 GiB gave
+      2064 MB, so a pool was cut for memory its workers did not take.
+    * Other Unix, and any process that is not a worker: ``ru_maxrss`` of
+      ``resource.getrusage``, the peak of its resident memory.
 
     The two are not the same measure, and both are the peak over the whole
     life of the process, not over one task: a worker that has run several
@@ -309,6 +357,12 @@ def peak_memory() -> Optional[int]:
     try:
         if sys.platform == "win32":
             return _windows_peak_pagefile()
+        if sys.platform.startswith("linux"):
+            import multiprocessing
+            if multiprocessing.parent_process() is not None:
+                own = _linux_worker_peak()
+                if own is not None:
+                    return own
         import resource
         usage = resource.getrusage(resource.RUSAGE_SELF)
         return _maxrss_bytes(usage.ru_maxrss)
