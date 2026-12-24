@@ -2572,3 +2572,39 @@ def contacts_welded(project) -> list:
                  second=boundary_label(project, w.second),
                  distance=w.distance, x=w.point[0], y=w.point[1])
             for w in welds]
+
+
+def contacts_extended(project) -> list:
+    """The coded notes of the ends of material boundaries that the region
+    builder extends in a straight line to the external boundary: one per
+    end, naming the boundary, the end, where the extension reaches the
+    External, the contacts it crosses and whether it enters the model again.
+
+    OGR Core 0.2.35 (D520 of OGR Slip2D, the owner's decision: say it, move
+    no region). An end inside the model and on no other boundary is
+    extended so that the contact cuts; one that fell a few decimetres short
+    of another contact goes through it and splits the layer behind, and
+    nobody said so. For a program's validation, as a warning, beside
+    :func:`contacts_welded`: a nearer end is welded instead.
+    """
+    from ..geometry.regions import build_regions
+    external = project.external_boundary()
+    if external is None:
+        return []
+    found: list = []
+    build_regions(external, project.boundaries_of(BoundaryType.MATERIAL),
+                  extensions=found)
+    notes = []
+    for e in found:
+        args = dict(boundary=boundary_label(project, e.boundary),
+                    x=e.point[0], y=e.point[1],
+                    reach_x=e.reaches[0], reach_y=e.reaches[1])
+        if e.crosses:
+            args["crosses"] = [boundary_label(project, b) for b in e.crosses]
+            code = (M.CONTACTS_EXTENDED_BOTH if e.reenters
+                    else M.CONTACTS_EXTENDED_CROSSING)
+        else:
+            code = (M.CONTACTS_EXTENDED_REENTERING if e.reenters
+                    else M.CONTACTS_EXTENDED)
+        notes.append(_msg(code, **args))
+    return notes

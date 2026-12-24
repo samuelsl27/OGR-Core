@@ -11,7 +11,9 @@ reasons use (``ogr_slip2d.messages``). A problem's code is ``dxf.`` plus its
 
 The sentences are the ones the importer wrote before this version, byte for
 byte: ``tests/test_dxf_messages_v1334.py`` compares each template, filled
-with a sample, with the 0.1.333 expression.
+with a sample, with the 0.1.333 expression. ``DANGLING_END`` is the
+exception since OGR Core 0.2.35 (D520 of OGR Slip2D): it said the region
+would not close, and it does, because the region builder extends that end.
 
 Author: Samuel Sáez López (UPCT)
 """
@@ -46,8 +48,9 @@ for _spec in (
                 "{count} external boundaries were found; the largest will be "
                 "used and the rest ignored."),
     MessageSpec(DANGLING_END,
-                "A material boundary end does not reach any other boundary, "
-                "so the region will not close."),
+                "A material boundary end does not reach any other boundary: "
+                "if it is inside the model, it will be extended in a "
+                "straight line to the external boundary."),
     MessageSpec(REGIONS, "Regions could not be built: {error}"),
     MessageSpec(AREA_MISMATCH,
                 "The region areas ({regions:.2f}) do not add up to the "

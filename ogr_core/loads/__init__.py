@@ -10,6 +10,7 @@ from .loads import (
     SeismicLoad,
 )
 from .seismic_record import (
+    MAX_RESAMPLED_SAMPLES,
     AccelerationUnit,
     SeismicRecord,
     parse_record_text,
@@ -24,5 +25,6 @@ __all__ = [
     "LoadAction",
     "SeismicRecord",
     "AccelerationUnit",
+    "MAX_RESAMPLED_SAMPLES",
     "parse_record_text",
 ]
