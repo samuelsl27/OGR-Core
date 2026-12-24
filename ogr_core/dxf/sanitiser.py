@@ -474,7 +474,8 @@ class GeometrySanitiser:
                 areas[1][1].points[0][1], count=len(ext))
             work[DxfEntityKind.EXTERNAL] = [areas[0][1]]
 
-        # Free ends left dangling inside the model keep regions open
+        # Free ends: the region builder extends in a straight line the ones
+        # inside the model, and clips the ones drawn past the external
         tol = self.weld_tol
         allp = self._all(work)
         for kind in (DxfEntityKind.MATERIAL,):

@@ -251,6 +251,14 @@ def inspect_boundaries(boundaries: Iterable[Boundary],
     stays the one that edits, and the caller wraps it in an undo step.
 
     ``tol`` defaults to :func:`model_tolerance`.
+
+    OGR Core 0.2.35 (D520 of OGR Slip2D) -- ``extended_ends``: the ends of
+    material boundaries that the region builder extends in a straight line,
+    because they are inside the External and on no other boundary
+    (``regions.EndpointExtension``). Each is a dictionary with the ``id`` of
+    the boundary, its ``end`` (0 or -1), the point (``x``, ``y``), where it
+    reaches the External (``reach_x``, ``reach_y``), the ids of the
+    boundaries it ``crosses`` and whether it ``reenters`` the External.
     """
     boundaries = list(boundaries)
     if tol is None:
@@ -277,7 +285,27 @@ def inspect_boundaries(boundaries: Iterable[Boundary],
             if pts:
                 crossings.append({"a": a.id, "b": c.id, "count": len(pts)})
     return {"tolerance": tol, "boundaries": rows,
-            "cross_intersections": crossings}
+            "cross_intersections": crossings,
+            "extended_ends": _extended_ends(boundaries)}
+
+
+def _extended_ends(boundaries: list) -> list:
+    """The ``extended_ends`` of :func:`inspect_boundaries`."""
+    from .boundary import BoundaryType
+    from .regions import build_regions
+    external = next((b for b in boundaries
+                     if b.btype == BoundaryType.EXTERNAL), None)
+    if external is None:
+        return []
+    found: list = []
+    build_regions(external, [b for b in boundaries
+                             if b.btype == BoundaryType.MATERIAL],
+                  extensions=found)
+    return [{"id": e.boundary.id, "end": e.end,
+             "x": e.point[0], "y": e.point[1],
+             "reach_x": e.reaches[0], "reach_y": e.reaches[1],
+             "crosses": [b.id for b in e.crosses],
+             "reenters": e.reenters} for e in found]
 
 
 def simplify_boundary(b: Boundary, epsilon: float) -> Boundary:

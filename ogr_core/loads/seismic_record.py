@@ -29,7 +29,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from decimal import Decimal
 from enum import Enum
+from fractions import Fraction
 from typing import Optional
 from uuid import uuid4
 
@@ -39,6 +41,7 @@ from ..naming import DEFAULT_RECORD_NAME
 
 __all__ = [
     "AccelerationUnit",
+    "MAX_RESAMPLED_SAMPLES",
     "SeismicRecord",
     "STANDARD_GRAVITY_CM_S2",
     "parse_record_text",
@@ -49,6 +52,21 @@ __all__ = [
 # acceleration given in g with exactly this factor — see
 # ``ogr_slip2d.newmark``, which cites Jibson (1993).
 STANDARD_GRAVITY_CM_S2 = 980.665
+
+#: The most samples resampling an irregular record may make (OGR Core
+#: 0.2.35, D515). The common step of times written with five decimals can be
+#: 1e-5 s, and 40 s of it are four million samples: some 87 MB of JSON, for
+#: accelerations nobody measured. The limit holds 200 s at 1 ms, finer and
+#: longer than strong-motion records are sampled, in about 4 MB of project
+#: file. It bounds what this module MAKES: a file already uniform is read
+#: whatever its length.
+MAX_RESAMPLED_SAMPLES = 200_000
+
+#: How many units of its last written digit a step must measure for uneven
+#: times to be read as a uniform series that was rounded. Below it the two
+#: cannot be told apart (0, 0.1, 0.3 is also 0.14 s rounded), and the times
+#: are taken as written.
+_ROUNDED_STEP_UNITS = 10
 
 
 class AccelerationUnit(Enum):
@@ -148,6 +166,100 @@ class SeismicRecord:
 
 
 # ----------------------------------------------------------------------
+def _as_written(word: str) -> Decimal:
+    """The number ``word`` with the digits it was written with.
+
+    An exponent no float has (``0e999999999``) is read as the float: it says
+    nothing of the time, and an integer with that many digits never ends.
+    """
+    d = Decimal(word)
+    if abs(d.as_tuple().exponent) > 400:
+        d = Decimal(repr(float(word)))
+    return d
+
+
+def _is_uniform_within(times: list, half: list) -> bool:
+    """Whether a uniform series ``a + i s`` passes within ``half[i]`` of
+    every ``times[i]`` (integers).
+
+    For a step ``s`` the series exists when the largest ``times[i] - half[i]
+    - i s`` is not above the smallest ``times[j] + half[j] - j s``. That
+    difference is convex in ``s``, so Newton's method from a step that is
+    certainly not too long reaches the first step that fits, or shows there
+    is none. In integers, with ``s = p / q``: no tolerance of its own.
+    """
+    n = len(times)
+    lo = [t - h for t, h in zip(times, half)]
+    hi = [t + h for t, h in zip(times, half)]
+    p, q = lo[-1] - hi[0], n - 1
+    while True:
+        low = [v * q - i * p for i, v in enumerate(lo)]
+        high = [v * q - i * p for i, v in enumerate(hi)]
+        top, bottom = max(low), min(high)
+        if top <= bottom:
+            return True
+        i = low.index(top)
+        j = n - 1 - high[::-1].index(bottom)
+        if i <= j:
+            return False        # a longer step does not bring them closer
+        p, q = lo[i] - hi[j], i - j
+
+
+def _rounded_uniform_step(written: list) -> Optional[float]:
+    """The mean step of ``written`` when its times are a uniform series that
+    was only rounded on writing, or ``None``.
+
+    Rounded means that some uniform series passes within half a unit of the
+    last digit of every time. Which digit is the last one depends on how the
+    column was written, and trailing zeros may have been dropped («0.05» for
+    0.0500), so it is read from the whole column: the same number of decimals
+    in all of it, or, as in the E format, the same number of significant
+    digits.
+    """
+    exps = [d.as_tuple().exponent for d in written]
+    figures = max(len(d.as_tuple().digits) for d in written if d)
+    # the power of ten of each time's last digit; None for a zero written
+    # with significant digits, which is exact
+    layouts = ([min(exps)] * len(written),
+               [d.adjusted() - figures + 1 if d else None for d in written])
+    values = [Fraction(d) for d in written]
+    mean = (values[-1] - values[0]) / (len(values) - 1)
+    for powers in layouts:
+        known = [e for e in powers if e is not None]
+        if mean < _ROUNDED_STEP_UNITS * Fraction(10) ** max(known):
+            continue
+        tick = Fraction(10) ** min(min(known), min(exps)) / 2
+        times = [int(v / tick) for v in values]
+        half = [0 if e is None else int(Fraction(10) ** e / tick) // 2
+                for e in powers]
+        if _is_uniform_within(times, half):
+            return float(mean)
+    return None
+
+
+def _common_step(written: list) -> tuple:
+    """``(step, at)``: the largest step that divides every interval of
+    ``written``, exact, and which sample of it each time is. In integers of
+    the last decimal written, not in floats, where 0.03 - 0.01 is not 0.02."""
+    unit = Fraction(10) ** min(d.as_tuple().exponent for d in written)
+    ticks = [int(Fraction(d) / unit) for d in written]
+    each = math.gcd(*(b - a for a, b in zip(ticks, ticks[1:])))
+    return each * unit, [(t - ticks[0]) // each for t in ticks]
+
+
+def _interpolated(accel: list, at: list) -> list:
+    """``accel``, whose values are the samples ``at`` of the resampled
+    record, with the ones between them on the straight line. The samples of
+    the file are copied, not computed."""
+    out = [accel[0]]
+    for k in range(1, len(at)):
+        n = at[k] - at[k - 1]
+        a, b = accel[k - 1], accel[k]
+        out.extend(a + (b - a) * (i / n) for i in range(1, n))
+        out.append(b)
+    return out
+
+
 def parse_record_text(text: str, unit: AccelerationUnit,
                       dt: Optional[float] = None) -> tuple:
     """Read a strong-motion record from plain text.
@@ -167,31 +279,43 @@ def parse_record_text(text: str, unit: AccelerationUnit,
     whose numbers are all header then produces an empty record, and that
     is what :meth:`SeismicRecord.is_usable` is for.
 
-    With paired data the interval is taken from the FIRST pair of times
-    and the rest are checked against it; a record that is not uniformly
-    sampled comes back with a note saying so, because the integrator of
-    Wilson and Keefer (1983) assumes a constant step and resampling it
-    here would be inventing data.
+    With paired data every interval has to grow, or the file is refused.
+    The integrator of Wilson and Keefer (1983) assumes a constant step, so
+    a record that is not uniformly sampled is resampled, and the note says
+    so with its numbers (OGR Core 0.2.35, D515 of OGR Slip2D). Until then
+    the first interval was used for all of them, because resampling «would
+    be inventing data»; but that changed the motion more, its duration
+    included, and said only that the step was not constant. The new step is
+    the largest one that divides every interval, so no sample of the file is
+    lost or moved, and the values between two of them lie on the straight
+    line between them. Times that are a uniform series rounded when it was
+    written (1/60 s as 0.0167, 0.0333, 0.05) are uniform, with the mean
+    step, and are not resampled.
 
     Reference: Jibson, R.W. (1993), Predicting earthquake-induced
     landslide displacements using Newmark sliding block analysis,
     Transportation Research Record 1411, 9-17.
     """
     rows: list[list[float]] = []
+    first: list[str] = []       # the first number of each row, as written
     for raw in text.splitlines():
         line = raw.strip().replace(",", " ")
         if not line or line[0] in "#;%":
             continue
         try:
-            nums = [float(p) for p in line.split()]
+            words = line.split()
+            nums = [float(p) for p in words]
         except ValueError:
             continue
         if nums:
             rows.append(nums)
+            first.append(words[0])
     # v0.1.434 (D412) -- each note carries its code: the English is the one
     # it was, and the dialog says it in the reader's language
-    from .messages import (NEEDS_INTERVAL, NO_NUMERIC_DATA, STEP_NOT_CONSTANT,
-                           TIME_NOT_INCREASING, TOO_FEW_SAMPLES, seismic_note)
+    from .messages import (NEEDS_INTERVAL, NO_COMMON_STEP, NO_NUMERIC_DATA,
+                           STEP_NOT_CONSTANT, TIME_NOT_INCREASING,
+                           TOO_FEW_SAMPLES, seismic_note)
+    div = unit.per_g
     if not rows:
         return [], (dt or 0.0), seismic_note(NO_NUMERIC_DATA)
 
@@ -201,20 +325,35 @@ def parse_record_text(text: str, unit: AccelerationUnit,
         if len(pairs) < 2:
             return [], (dt or 0.0), seismic_note(TOO_FEW_SAMPLES)
         times = [r[0] for r in pairs]
-        accel = [r[1] for r in pairs]
-        step = times[1] - times[0]
-        if step <= 0:
+        accel = [r[1] / div for r in pairs]
+        if not (all(math.isfinite(t) for t in times)
+                and all(b > a for a, b in zip(times, times[1:]))):
             return [], (dt or 0.0), seismic_note(TIME_NOT_INCREASING)
+        step = times[1] - times[0]
         spread = max(abs((times[i + 1] - times[i]) - step)
                      for i in range(len(times) - 1))
         if spread > 1e-6 * step:
-            note = seismic_note(STEP_NOT_CONSTANT)
+            written = [_as_written(w) for w, r in zip(first, rows)
+                       if len(r) >= 2]
+            mean = _rounded_uniform_step(written)
+            if mean is not None:
+                return accel, mean, note
+            common, at = _common_step(written)
+            step, made = float(common), at[-1] + 1
+            if made > max(MAX_RESAMPLED_SAMPLES, len(accel)):
+                return [], (dt or 0.0), seismic_note(
+                    NO_COMMON_STEP, step=step, made=made,
+                    limit=MAX_RESAMPLED_SAMPLES)
+            if made > len(accel):
+                note = seismic_note(
+                    STEP_NOT_CONSTANT, step=step, read=len(accel), made=made,
+                    duration=float(common * at[-1]))
+                accel = _interpolated(accel, at)
     else:
         # One number per line: the interval has to come from outside.
-        accel = [r[0] for r in rows]
+        accel = [r[0] / div for r in rows]
         if dt is None or dt <= 0:
             return [], 0.0, seismic_note(NEEDS_INTERVAL)
         step = dt
 
-    div = unit.per_g
-    return [a / div for a in accel], step, note
+    return accel, step, note

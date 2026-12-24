@@ -167,6 +167,7 @@ def build_regions(
     *,
     tolerance: float = 1e-6,
     welds: Optional[list] = None,
+    extensions: Optional[list] = None,
 ) -> List[MaterialRegion]:
     """Compute the planar subdivision of ``external`` by the
     ``material_boundaries``.
@@ -183,13 +184,20 @@ def build_regions(
     endpoint welding left with an end at the same point where they had none
     before (the regions are the same with it or without it). Only the
     shapely builder welds; the pure one leaves it empty.
+
+    OGR Core 0.2.35 (D520 of OGR Slip2D) -- ``extensions``, a list, receives
+    one :class:`EndpointExtension` per end of an open material boundary that
+    is inside the External and on no other boundary: the builder extends it
+    in a straight line, and said so nowhere. The regions are the same with it
+    or without it, and the pure builder leaves it empty too.
     """
     if external.btype != BoundaryType.EXTERNAL or not external.polyline.closed:
         return []
 
     if regions_available():
         return _build_regions_shapely(external, material_boundaries,
-                                      tolerance, welds=welds)
+                                      tolerance, welds=welds,
+                                      extensions=extensions)
     return _build_regions_pure(external, material_boundaries, tolerance)
 
 
@@ -206,6 +214,29 @@ class EndpointWeld:
     second_end: int
     point: Tuple[float, float]
     distance: float
+
+
+@dataclass(frozen=True)
+class EndpointExtension:
+    """An end of an open material boundary that the builder extends in a
+    straight line until it is past the External (OGR Core 0.2.35, D520): the
+    boundary, its end (0 or -1), the point it starts from, the point where
+    it first leaves the External, the other material boundaries it meets
+    inside the External, in the order it meets them, and whether it comes
+    back into the External further on.
+
+    ``reenters`` matters in a concave model: the line does not stop where it
+    leaves, so a contact on one side of a valley also cuts the other side.
+    Another boundary's own extension is not among ``crosses``: only what is
+    drawn is.
+    """
+
+    boundary: Boundary
+    end: int
+    point: Tuple[float, float]
+    reaches: Tuple[float, float]
+    crosses: Tuple[Boundary, ...] = ()
+    reenters: bool = False
 
 
 #: A vertex this close to an endpoint IS the endpoint (the welding's guard
@@ -237,12 +268,59 @@ def _welded_ends(bounds, before, after) -> list:
     return out
 
 
+def _extension_of(boundary, end, point, far, ext_poly, others,
+                  tol) -> EndpointExtension:
+    """The :class:`EndpointExtension` of the segment from ``point`` to
+    ``far``. ``others`` are ``(boundary, coordinates)`` of the other material
+    boundaries; ``tol`` is the builder's snapping length."""
+    from shapely.geometry import LineString
+
+    def along(geom) -> list:
+        """``(from, to)`` of each piece of ``geom``, by distance to
+        ``point``, in order."""
+        spans = []
+        for g in getattr(geom, "geoms", [geom]):
+            d = [math.dist(point, c) for c in getattr(g, "coords", ())]
+            if d:
+                spans.append((min(d), max(d)))
+        return sorted(spans)
+
+    ray = LineString([point, far])
+    # the stretches inside the External; two that share an end are one (the
+    # line touches the outline there and goes on)
+    inside: list = []
+    for a, b in along(ray.intersection(ext_poly)):
+        if inside and a - inside[-1][1] <= tol:
+            inside[-1][1] = max(b, inside[-1][1])
+        elif b - a > tol:
+            inside.append([a, b])
+    length = ray.length
+
+    def at(d) -> Tuple[float, float]:
+        t = d / length
+        return (point[0] + t * (far[0] - point[0]),
+                point[1] + t * (far[1] - point[1]))
+
+    met = []
+    for other, coords in others:
+        hits = [a for a, b in along(ray.intersection(LineString(coords)))
+                if any(b > lo + tol and a < hi - tol for lo, hi in inside)]
+        if hits:
+            met.append((min(hits), len(met), other))
+    met.sort(key=lambda m: m[:2])
+    return EndpointExtension(
+        boundary, end, (float(point[0]), float(point[1])),
+        at(inside[0][1]) if inside else tuple(map(float, point)),
+        tuple(m[2] for m in met), len(inside) > 1)
+
+
 def _build_regions_shapely(
     external: Boundary,
     material_boundaries: List[Boundary],
     tolerance: float,
     *,
     welds: Optional[list] = None,
+    extensions: Optional[list] = None,
 ) -> List[MaterialRegion]:
     """Planar subdivision via shapely.
 
@@ -301,7 +379,11 @@ def _build_regions_shapely(
     # enough that no precision issue puts the endpoint inside.
     EXTEND = 10.0 * (diag + 1.0)
 
-    def _extend_line(coords: list) -> "LineString":
+    # OGR Core 0.2.35 (D520) -- what ``_extend_line`` extends, for
+    # ``extensions``: (boundary, end, point, far point)
+    extended_ends: list = []
+
+    def _extend_line(coords: list, boundary: Boundary) -> "LineString":
         """Smart extension: extend only the endpoints that lie STRICTLY
         INSIDE the External polygon AND NOT on another cut. Endpoints
         on the External boundary, outside it, or on another cut are
@@ -339,6 +421,7 @@ def _build_regions_shapely(
             if L > 1e-12:
                 ux, uy = dx / L, dy / L
                 prefix = [(x0 + EXTEND * ux, y0 + EXTEND * uy)]
+                extended_ends.append((boundary, 0, coords[0], prefix[0]))
         if end_needs_extension:
             xm, ym = coords[-2]
             dx, dy = xn - xm, yn - ym
@@ -346,6 +429,7 @@ def _build_regions_shapely(
             if L > 1e-12:
                 ux, uy = dx / L, dy / L
                 suffix = [(xn + EXTEND * ux, yn + EXTEND * uy)]
+                extended_ends.append((boundary, -1, coords[-1], suffix[0]))
         return LineString(prefix + list(coords) + suffix)
 
     # Local snap tolerance for the helper above
@@ -363,6 +447,7 @@ def _build_regions_shapely(
     # targets and "other cuts" too: an open line drawn to end ON a lens was
     # taken for a dangling end and extended straight through it.
     closed_ring_coords: list = []
+    closed_ring_bounds: list = []
     for mb in material_boundaries:
         if mb.btype != BoundaryType.MATERIAL:
             continue
@@ -374,6 +459,7 @@ def _build_regions_shapely(
             if ring[0] != ring[-1]:
                 ring.append(ring[0])
             closed_ring_coords.append(ring)
+            closed_ring_bounds.append(mb)
 
     # ------------------------------------------------------------------
     # v0.1.17 — ENDPOINT WELDING WITH NODE INSERTION on the raw
@@ -599,9 +685,17 @@ def _build_regions_shapely(
         else:
             # Open material boundary — extend past External
             try:
-                cut_lines.append(_extend_line(coords))
+                cut_lines.append(_extend_line(coords, mb))
             except Exception:  # noqa: BLE001
                 continue
+
+    if extensions is not None:
+        drawn = (list(zip(open_cut_bounds, open_cut_coords))
+                 + list(zip(closed_ring_bounds, closed_ring_coords)))
+        for mb, end, point, far in extended_ends:
+            extensions.append(_extension_of(
+                mb, end, point, far, ext_poly,
+                [(o, c) for o, c in drawn if o is not mb], snap_tol_local))
 
     # Union & polygonize. Endpoint welding already happened on the raw
     # coordinates (see above), so here we only need the micro-scale
@@ -683,80 +777,6 @@ def _build_regions_shapely(
                                       inside_point=(c.x, c.y)))
 
     return regions
-
-
-def _extend_dangling_endpoints(
-    cut_lines, ext_poly, tol, LineString, Point, MultiLineString,
-):
-    """For each cut line, check if either endpoint is "dangling"
-    (not on the External boundary AND not touching another cut). If
-    so, extend that endpoint along the line direction until it hits
-    the nearest line or the External — without this, polygonize()
-    drops the cut entirely and adjacent regions get merged."""
-    if not cut_lines:
-        return cut_lines
-
-    ext_boundary = ext_poly.exterior
-
-    def _is_endpoint_dangling(pt, this_line, others):
-        """True if pt is not on the External AND not within tol of
-        any other cut line."""
-        # On External?
-        if ext_boundary.distance(Point(pt)) < tol:
-            return False
-        # Touching another cut?
-        for other in others:
-            if other is this_line:
-                continue
-            if other.distance(Point(pt)) < tol:
-                return False
-        return True
-
-    extended: list = []
-    for ls in cut_lines:
-        coords = list(ls.coords)
-        if len(coords) < 2:
-            extended.append(ls)
-            continue
-        # Check first endpoint
-        p0 = coords[0]
-        if _is_endpoint_dangling(p0, ls, cut_lines):
-            # Extend along the direction (p0 ← p1) outward by a large
-            # multiple — then re-clip to ext_poly so we stop at perimeter
-            x0, y0 = p0
-            x1, y1 = coords[1]
-            dx, dy = x0 - x1, y0 - y1
-            length = (dx * dx + dy * dy) ** 0.5
-            if length > tol:
-                ux, uy = dx / length, dy / length
-                far_x = x0 + ux * (ext_poly.bounds[2] - ext_poly.bounds[0])
-                far_y = y0 + uy * (ext_poly.bounds[3] - ext_poly.bounds[1])
-                ray = LineString([(x0, y0), (far_x, far_y)])
-                clipped = ray.intersection(ext_poly)
-                if clipped.geom_type == "LineString" and clipped.length > tol:
-                    new_p0 = list(clipped.coords)[-1]
-                    coords = [new_p0] + coords
-        # Check last endpoint
-        p1 = coords[-1]
-        if _is_endpoint_dangling(p1, ls, cut_lines):
-            xn1, yn1 = coords[-1]
-            xn2, yn2 = coords[-2]
-            dx, dy = xn1 - xn2, yn1 - yn2
-            length = (dx * dx + dy * dy) ** 0.5
-            if length > tol:
-                ux, uy = dx / length, dy / length
-                far_x = xn1 + ux * (ext_poly.bounds[2] - ext_poly.bounds[0])
-                far_y = yn1 + uy * (ext_poly.bounds[3] - ext_poly.bounds[1])
-                ray = LineString([(xn1, yn1), (far_x, far_y)])
-                clipped = ray.intersection(ext_poly)
-                if clipped.geom_type == "LineString" and clipped.length > tol:
-                    new_p1 = list(clipped.coords)[-1]
-                    coords = coords + [new_p1]
-        try:
-            extended.append(LineString(coords))
-        except Exception:  # noqa: BLE001
-            extended.append(ls)
-    return extended
 
 
 # ----------------------------------------------------------------------

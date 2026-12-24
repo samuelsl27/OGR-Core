@@ -59,6 +59,12 @@ STALE_WATER_LINK = "rule.stale_water_link"
 STALE_ANISOTROPIC_LINK = "rule.stale_anisotropic_link"
 # OGR Core 0.2.14 (D449 of OGR Slip2D, rule C) -- two contacts welded
 CONTACTS_WELDED = "rule.contacts_welded"
+# OGR Core 0.2.35 (D520 of OGR Slip2D) -- a contact's end the region builder
+# extends: alone, crossing other contacts, entering the model again, or both
+CONTACTS_EXTENDED = "rule.contacts_extended"
+CONTACTS_EXTENDED_CROSSING = "rule.contacts_extended_crossing"
+CONTACTS_EXTENDED_REENTERING = "rule.contacts_extended_reentering"
+CONTACTS_EXTENDED_BOTH = "rule.contacts_extended_both"
 
 _REREAD = (
     "The {label} projection angles are written from {start:g}° to {end:g}°, "
@@ -82,6 +88,13 @@ _TOE_ANGLE = (
     "limit. It was NOT converted: doing so needs the failure direction, "
     "which is not part of this block. Check "
     "path_initial_angle_at_toe_{side}_deg before trusting this run.")
+
+
+_EXTENDED = (
+    "An end of {boundary} is at ({x:.3f}, {y:.3f}), inside the model and on "
+    "no other boundary: the regions are built with it extended in a straight "
+    "line to the external boundary, at ({reach_x:.3f}, {reach_y:.3f}){tail}. "
+    "End it on another boundary, or draw it as far as it should go.")
 
 
 def _fill(template: str, **words) -> str:
@@ -203,6 +216,19 @@ RULES = {s.code: s for s in (
                 "those two ends is not a region of its own. Move them apart, "
                 "or end them on the same point.",
                 group_by=("first", "second")),
+    MessageSpec(CONTACTS_EXTENDED, _fill(_EXTENDED, tail=""),
+                group_by=("boundary",)),
+    MessageSpec(CONTACTS_EXTENDED_CROSSING,
+                _fill(_EXTENDED, tail=", across {crosses}"),
+                group_by=("boundary", "crosses")),
+    MessageSpec(CONTACTS_EXTENDED_REENTERING,
+                _fill(_EXTENDED, tail=", and beyond it, where the line enters "
+                                      "the model again"),
+                group_by=("boundary",)),
+    MessageSpec(CONTACTS_EXTENDED_BOTH,
+                _fill(_EXTENDED, tail=", and beyond it, where the line enters "
+                                      "the model again, across {crosses}"),
+                group_by=("boundary", "crosses")),
 )}
 
 
