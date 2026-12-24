@@ -60,7 +60,9 @@ regiones, y quizá factores de seguridad, de modelos ya guardados.
 
 - **OGR Slip2D**: el español de los textos de abajo, y sus tests que fijan el inglés de antes y la
   lista de códigos (`test_edit_messages_v1434.py`, `test_dxf_messages_v1334.py`,
-  `test_model_notes_v1347.py`). Para enseñar los extremos prolongados: `contacts_extended` en
+  `test_model_notes_v1347.py`), más `test_newmark_v1127.py`, que fijaba que un paso irregular no se
+  remuestrea. **Hecho en su v0.1.610** (`56bc6a7`), que vale con los dos núcleos. Le queda, al subir
+  la fijación, enseñar los extremos prolongados: `contacts_extended` en
   `project_validate` y en el aviso al dejar de editar, y `extended_ends` en *Limpiar geometría*. El
   texto de ayuda de `dangling_end` en su `dxf_problems_panel.py` dice también que la región no se
   cierra.
@@ -85,4 +87,22 @@ una lista de ellas.
 |---|---|
 | Regiones de 1500 modelos al azar (taludes y valles, contactos abiertos y lentes), v0.2.34 contra este árbol | 13 238 regiones idénticas, vértice a vértice |
 | Extremos anunciados en 600 modelos al azar, contra un muestreo del rayo hecho aparte | 1881 extremos: ninguno de más ni de menos, y los mismos contactos cruzados. En 18 el punto difiere porque el otro extremo del contacto está soldado: el constructor prolonga la línea soldada, y el muestreo, la dibujada |
-| Suite entera, `--jobs 8` (Windows), en `0.2.35.dev0` | 1555 de 1555, código 0, sin fugas |
+| Suite entera, `--jobs 8` (Windows), en `0.2.35.dev0` y otra vez con el número 0.2.35 y este changelog | 1555 de 1555 las dos veces, código 0, sin fugas |
+| CI de la PR 121 (`e64d3af`, con todo el código de esta versión): la suite con Python 3.11, 3.12 y 3.13, los pools en Windows y macOS, licencias, fijaciones, y los dos programas contra ese núcleo en Linux | 8 de 9 en verde, con OGR FEM2D entre ellos. OGR Slip2D, en rojo (abajo) |
+
+Los programas, en Windows, enteros y con `--dev-core` (regla 8), contra `e64d3af` y con otras suites
+en la máquina (2026-12-24). El código es el de esta versión, salvo el número:
+
+| Qué | Resultado |
+|---|---|
+| OGR Slip2D `56bc6a7` (0.1.610, fija `v0.2.34`), `--jobs 4` | 8331 casos: 8329 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0. Su árbol estaba limpio antes y después |
+| OGR FEM2D `5a0ac34` (0.0.179, fija `v0.2.26`), `--jobs 8` | 2968 casos: 2967 pasan, **1 falla** (abajo), ninguna fuga. Su árbol estaba limpio antes y después |
+
+El que falla en FEM2D es `test_gui_interpret_v0015.py::TestD15::test_case_005`, un cronómetro con
+tope de 1,0 s: 1,11 s. Repetido solo falla igual con el `v0.2.26` que FEM2D fija (1,40 y 1,32 s) y
+con este núcleo (1,27 y 1,53 s). Ya salió en la v0.2.33 y en la v0.2.34.
+
+El trabajo de Slip2D en la CI corrió su v0.1.609, la que había en GitHub, sin su adaptación: 13
+fallos de 8331. Doce son los textos y la lectura que esta versión cambia, y en la v0.1.610 pasan. El
+otro, `test_load_magnitude_v1602.py::test_its_size_does_not_follow_the_zoom`, falla igual en la CI
+de Slip2D con el `v0.2.34` (43 y 71 píxeles) y pasa en Windows: no es de este núcleo.
