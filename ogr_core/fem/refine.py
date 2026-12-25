@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Quality triangulation of a planar straight line graph by Delaunay
 refinement (v0.2.5; asked for by OGR FEM2D, decision D2 of its spec 003,
@@ -160,7 +160,7 @@ no sin, cos, atan2 or ``math.dist``, whose results each platform's library
 rounds its own way (they appear only in the notes). No queue or loop
 depends on the order of a ``set``.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

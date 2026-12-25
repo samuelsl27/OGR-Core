@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The undo step names that carry values, with stable codes (v0.1.434, D412).
 
@@ -21,7 +21,7 @@ and the window says it through its code. A name assembled from an English word
 The literal names and ``commands.add_boundary_step_name`` stay as they are:
 each of those has its own exact key.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

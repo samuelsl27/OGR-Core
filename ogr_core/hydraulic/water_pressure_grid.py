@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Water Pressure Grid — pore pressure defined by a grid of data points.
 
@@ -64,7 +64,7 @@ interface that the future OGR FEM2D seepage engine will reuse
 (Phase 4 of the groundwater plan: the FEM result will simply feed one
 of these grids).
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

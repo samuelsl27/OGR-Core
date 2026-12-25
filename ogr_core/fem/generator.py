@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Triangular mesh generator (Phase 1 of the groundwater plan).
 
@@ -40,7 +40,7 @@ forbids commercial use, which is incompatible with this project's
 GPL-3.0 licence. A pure-Python Bowyer–Watson triangulator is provided
 as a fallback so meshing still works in a SciPy-less environment.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

@@ -10,7 +10,7 @@ suite; **OGR Core** es la biblioteca común. La distribución se llama `ogr-core
 importación, `ogr_core`. La usan **OGR Slip2D** (equilibrio límite), de cuyo núcleo sale, y
 **OGR FEM2D** (elementos finitos): los dos fijan una versión etiquetada.
 
-Autor y titular del copyright: Samuel Sáez López (UPCT). Licencia AGPL-3.0-or-later.
+Autor y titular del copyright: Samuel Sáez López. Licencia AGPL-3.0-or-later.
 
 > Este archivo es el **contrato de trabajo** con cualquier agente de IA. Se consulta antes de cada
 > acción. Deriva del `AGENTS.md` de OGR Slip2D, de donde sale el código.
@@ -183,4 +183,4 @@ copiar su texto. Las fórmulas se citan por su **fuente científica original** (
 
 ---
 
-© 2026 Samuel Sáez López — UPCT — AGPL-3.0-or-later
+© 2026 Samuel Sáez López — AGPL-3.0-or-later

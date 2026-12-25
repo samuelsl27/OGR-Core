@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 OGR Slip2D — Analysis report generator.
 
@@ -18,7 +18,7 @@ slope-stability analysis report:
 The report is generated from a :class:`Project` and the dict of
 ``{method_id: SearchResult}`` produced by a Compute run.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 
@@ -709,7 +709,7 @@ def generate_report(
         canvas.drawString(
             18 * mm, 8 * mm,
             "OGR Slip2D — OpenGeoRock Suite  ·  AGPL-3.0-or-later  ·  "
-            "Samuel Sáez López, UPCT")
+            "Samuel Sáez López")
         canvas.drawRightString(
             doc_.pagesize[0] - 18 * mm, 8 * mm,
             T("Page {0}").format(doc_.page))

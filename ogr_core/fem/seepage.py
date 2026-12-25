@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Steady-state saturated seepage solver — Phase 2 of the groundwater plan.
 
@@ -65,7 +65,7 @@ integral of (v.n) r ds. Nodal flows and reactions are per radian, as
 the assembly gives them, and velocities and gradients do not change. A
 node at x < 0 is refused (``ValueError``): there is no negative radius.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 
@@ -2467,7 +2467,7 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
     Seepage faces keep working exactly as in Phase 3: the nodal switching
     is applied inside every time step.
 
-    Author: Samuel Sáez López (UPCT)
+    Author: Samuel Sáez López
     """
 
     def __init__(self, *args, time_steps: int = 0,

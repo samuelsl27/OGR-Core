@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The models a caller has open, by handle.
 
@@ -34,7 +34,7 @@ so that a model need not be the core's limit-equilibrium ``Project``:
 A model is read duck-typed: ``name`` for a listing, and for a window's
 model ``file_path`` and ``is_dirty``.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.8 — the DXF reader takes ARC, CIRCLE, LWPOLYLINE and 2-D POLYLINE
 from their own coordinates (OCS) to the drawing's.

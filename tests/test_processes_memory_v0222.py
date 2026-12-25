@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.22 — as many workers as the memory holds (``ogr_core.processes``:
 ``available_memory``, ``peak_memory``, ``workers_for_memory``).

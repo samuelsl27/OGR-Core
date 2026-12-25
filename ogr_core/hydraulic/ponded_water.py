@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Ponded water — free-standing water resting on the slope.
 
@@ -19,7 +19,7 @@ differences between the two entities — the others being that only a water
 table allows a separate saturated unit weight, and that only a water table
 combines with a pore-pressure grid.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

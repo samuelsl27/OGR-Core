@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 A per-unit-length quantity sampled along a reinforcement, and its integral.
 
@@ -78,7 +78,7 @@ is the effective vertical one, that the pullout length is the one BEHIND
 the surface (not the shorter of the two sides, which is what this project
 computed until v0.1.116), and the factor of two.
 
-Author: Samuel Sáez López — UPCT
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

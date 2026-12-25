@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Sweep the drawdown level to find the reservoir elevation that is worst.
 
@@ -46,7 +46,7 @@ References:
         during Rapid Drawdown". H. Bolton Seed Memorial Symposium,
         vol. 2, pp. 253-272.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

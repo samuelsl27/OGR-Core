@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Geometric primitives for OGR Suite.
 
@@ -7,7 +7,7 @@ This module contains framework-agnostic geometric classes. No Qt, no
 rendering code here — only math and topology. This is what makes the
 core reusable from CLI, tests, and future 3D modules.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

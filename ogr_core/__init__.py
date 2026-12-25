@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 OGR Core — domain model and numerical primitives.
 
@@ -19,8 +19,7 @@ inside ``ogr_core.fem``: Slip2D had kept developing its own copy after
 suite. ``docs/changelog/CHANGELOG_v0.2.0.md`` says where each part comes
 from.
 
-Author: Samuel Sáez López — PhD Student, UPCT
+Author: Samuel Sáez López
 """
 __version__ = "0.2.36.dev0"
 __author__ = "Samuel Sáez López"
-__institution__ = "Universidad Politécnica de Cartagena (UPCT)"

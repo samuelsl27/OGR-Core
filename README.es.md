@@ -90,4 +90,4 @@ Cada archivo lleva su identificador SPDX, y un test falla si a alguno le
 falta. Las contribuciones se aceptan en los términos de [`CLA.md`](CLA.md);
 ver [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-© 2026 Samuel Sáez López — Universidad Politécnica de Cartagena.
+© 2026 Samuel Sáez López.

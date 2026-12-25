@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Project-level analysis settings.
 
@@ -10,7 +10,7 @@ Groundwater → Transient → Statistics → Random Numbers → Design Standard
 Every setting is serializable. The ProjectSettings is saved alongside
 the geometry in the .ogr JSON file.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 
@@ -1689,7 +1689,7 @@ class ProjectSummary:
     title: str = DEFAULT_SUMMARY_TITLE
     analysis: str = ""
     author: str = "Samuel Sáez López"
-    company: str = "UPCT"
+    company: str = ""
     date_created: str = ""
     comments: list[str] = field(default_factory=list)
 

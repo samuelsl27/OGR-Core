@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Computations in a child process: progress, cancellation, and honest failure.
 
@@ -46,7 +46,7 @@ that any program can use it:
   ahead of anything else — the lesson of Slip2D's runner provenance check
   (v0.1.89): a stale installed copy answers just as confidently.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

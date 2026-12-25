@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Bring materials and support types across from another project.
 
@@ -36,7 +36,7 @@ by). Until this version a set kept the name it brought, while the status
 bar said duplicated names were numbered, and the agent could no longer find
 either of two sets of one name.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Which quantity the headline number of a run IS.
 
@@ -22,7 +22,7 @@ The question is asked of the RESULT and of the run's factor report, never
 of ``project.settings``: the settings can change after a run, what the run
 did cannot (the v0.1.127 rule).
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 
 v0.1.430 (D405) -- and what that number IS under a design standard, the
 sentence every front end prints first (:func:`standard_note`), and the

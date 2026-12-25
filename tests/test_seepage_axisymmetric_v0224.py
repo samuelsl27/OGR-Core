@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.24 — axisymmetric seepage (``SeepageSolver(axisymmetric=True)``),
 asked for by OGR FEM2D (its spec 017, D2): r = x, the axis at x = 0, every

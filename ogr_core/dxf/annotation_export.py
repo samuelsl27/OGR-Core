@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The annotation layer in a DXF drawing, as native entities (v0.1.337).
 
@@ -29,7 +29,7 @@ a size in the drawing at ``model_per_px``: a thousandth of the model's
 diagonal per pixel, so it keeps its proportion to the model whatever the
 model's size and the drawing's unit.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

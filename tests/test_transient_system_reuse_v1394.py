@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 A transient step keeps the eliminated system while it repeats.
 
@@ -38,7 +38,7 @@ inputs.
    as a new list, and stale with the geometry.
 6. **A fixed node outside the mesh raises what it raised.**
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

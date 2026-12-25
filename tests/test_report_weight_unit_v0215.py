@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.15 — the slice table of the report titles the weight in kN/m (OGR
 Slip2D, its D455; the owner's decision of 2026-11-28: one unit, kN/m, for

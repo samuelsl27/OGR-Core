@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Hydraulic (permeability) properties per material — Phase 2 of the
 groundwater plan.
@@ -34,7 +34,7 @@ FE stiffness matrix needs to stay solvable.
 Units: Ks in length/time (e.g. m/s). The solver is unit-agnostic; heads
 come out in the model's length unit.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

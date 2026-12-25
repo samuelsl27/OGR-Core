@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 A non-circular slip surface the user defines by hand.
 
@@ -26,7 +26,7 @@ engine slices in x: a step back in x, or a vertical segment. The rule is
 :func:`checked_points`, and every door that takes a hand-made polyline asks
 it (see there).
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

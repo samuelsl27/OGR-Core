@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 What the CI of OGR Core does with the programs that use it (v0.2.3).
 
@@ -35,7 +35,7 @@ so what is asked of it depends on what this tree says it is
 Anything else (a core older than the pin) stops the job: there is nothing
 to learn from a program run against a core behind the one it supports.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

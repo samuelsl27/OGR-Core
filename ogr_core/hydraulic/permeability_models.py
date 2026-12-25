@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Unsaturated permeability functions k(psi) — Phase 3 of the groundwater
 plan.
@@ -65,7 +65,7 @@ matrix never becomes singular in very dry regions: this is standard
 practice in unsaturated FE seepage codes and is what keeps the Picard
 iteration solvable.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

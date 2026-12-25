@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Annotation layer — phase M3.
 
@@ -21,7 +21,7 @@ Kept free of Qt so the geometry, the serialisation and — most
 importantly — the isolation from the model can be tested without a
 display.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

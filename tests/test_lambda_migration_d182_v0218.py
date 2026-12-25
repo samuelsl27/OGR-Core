@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.18 — ``AdvancedSettings.from_dict`` migrates the range of λ by the
 presence of keys, not by the value alone (OGR Slip2D, its D182; the owner's

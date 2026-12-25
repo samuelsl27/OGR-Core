@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.25 — the streamlines of a seepage field do not depend on the scale of
 its velocity (``ogr_core.fem.streamlines``), validated against external

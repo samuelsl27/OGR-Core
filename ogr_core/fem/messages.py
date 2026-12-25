@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 What the seepage solvers say about a field, with stable codes
 (v0.1.352, D335).
@@ -15,7 +15,7 @@ of something) is nested with its own code.
 
 Codes are ``seepage.*``.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

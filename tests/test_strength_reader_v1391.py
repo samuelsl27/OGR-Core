@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 A linearisation resolves the slice's context once, not once per stress.
 
@@ -31,7 +31,7 @@ evaluation identical. Class A: the same model read at the same stresses.
    of its own is read through it, and one that calls the parent's does not
    loop.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

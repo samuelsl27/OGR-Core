@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Moved: :mod:`ogr_slip2d.sensitivity` (v0.1.346, D337).
 
@@ -7,7 +7,7 @@ The statistical runners run the engine, and the core does not import the
 engine; a re-export from here would be exactly that import. So the old path
 fails loudly, with the new one.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 raise ImportError(
     "ogr_core.statistics.sensitivity moved to ogr_slip2d.sensitivity in v0.1.346 "

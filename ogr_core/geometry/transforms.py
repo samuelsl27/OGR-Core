@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Affine transformations & advanced geometric operations on boundaries.
 
@@ -14,7 +14,7 @@ Adds the following to the geometry core:
 All transformations return a *new* Boundary (never mutate in place),
 making them safe to feed into the Command/Undo stack.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 
