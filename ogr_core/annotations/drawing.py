@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The annotation layer as drawing primitives (v0.1.337).
 
@@ -21,7 +21,7 @@ scale of its own.
 Angles are in degrees, counter-clockwise from +x in MODEL coordinates. The
 canvas, whose screen y runs down, turns them round.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

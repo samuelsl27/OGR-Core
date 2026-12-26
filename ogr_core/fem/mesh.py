@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Finite-element mesh data structures (Phase 1 of the groundwater plan).
 
@@ -29,7 +29,7 @@ v0.1.383 (V5 of the compute audit) -- ``Mesh.locate`` narrows its scan with
 a grid index whose boxes carry a certified floating-point margin; it still
 returns the scan's element, object for object (see :class:`_Locator`).
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

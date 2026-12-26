@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The framework of a program's operations layer, without Qt and without the
 MCP SDK (v0.2.9).
@@ -29,7 +29,7 @@ It comes from OGR Slip2D's ``ogr_api`` (v0.1.486), which had it mixed with
 its operations; ``docs/changelog/CHANGELOG_v0.2.9.md`` says what changed in
 the move. It imports only the standard library and the core.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from .errors import (  # noqa: F401
     Busy,

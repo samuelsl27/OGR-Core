@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.26 — the transient seepage solver lumps the storage and the stored
 water of a node per element, so a node between two materials stores what
@@ -35,7 +35,7 @@ What these tests hold, none of it a capture of what the code prints
   below, in the plane and axisymmetric, saturated and unsaturated; and two
   materials with equal properties are one.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

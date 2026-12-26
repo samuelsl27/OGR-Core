@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Random variables — Phase P1 of the probabilistic plan.
 
@@ -27,7 +27,7 @@ parameter name) rather than object references, so a variable definition
 survives serialisation and can be applied to a COPY of the project — the
 probabilistic engine never mutates the user's model.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 # v0.1.437 (D414) -- a value this build does not know is said by its code

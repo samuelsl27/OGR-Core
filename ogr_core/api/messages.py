@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The messages of the operations framework, each with a stable code
 (v0.2.9).
@@ -17,7 +17,7 @@ The names a sentence used to hard-code — the program, a menu path, the
 operation an agent should call next — are values here, given by each
 program (``BridgeConfig``, ``WorkspaceNames``, ``JobManager``).
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

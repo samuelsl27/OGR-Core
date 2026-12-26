@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.35 — a strong-motion record of irregular step is resampled, and the note
 says so (OGR Slip2D, its D515, the owner's decision of 2026-12-24).

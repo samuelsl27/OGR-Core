@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The circular slip surface: an arc of a circle of centre and radius.
 
@@ -10,7 +10,7 @@ is the core's; ``ogr_slip2d.surface`` re-exports both names, the same
 objects, and the other surfaces (composite, polyline, weak layer) stay in
 the engine.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

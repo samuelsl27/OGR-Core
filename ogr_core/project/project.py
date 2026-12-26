@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Project — the central in-memory model of a slope-stability analysis.
 
@@ -14,7 +14,7 @@ It owns:
 The class exposes a light observer API so that the GUI canvas can be
 notified when the underlying model changes.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

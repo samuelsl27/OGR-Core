@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Interpolation of a value scattered over (x, y) points.
 
@@ -34,7 +34,7 @@ the chosen method cannot answer (a point outside the convex hull of a TIN,
 a spline system that cannot be solved), the local thin plate spline over the
 ten nearest points answers, and where that fails too, inverse distance.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

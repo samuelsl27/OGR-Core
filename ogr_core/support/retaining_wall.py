@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Retaining wall defined by an equivalent fluid pressure (EFP) profile.
 
@@ -10,7 +10,7 @@ already 1400 lines — following the extension pattern documented in
 submodule of the package runs that first, so the type is in the registry
 by the time anything can ask for it.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

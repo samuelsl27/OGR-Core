@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The demo slope, built in ONE place.
 
@@ -15,7 +15,7 @@ with a water table that does nothing teaches the wrong lesson.
 Both front ends, and the operations layer an agent drives, now call
 :func:`build_demo_project`.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

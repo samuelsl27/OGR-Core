@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Copies of a project that share nothing with whoever is watching it.
 
@@ -20,7 +20,7 @@ WHY ``deepcopy`` AND NEVER A ROUND TRIP THROUGH JSON: see
 ``ogr_api.snapshot`` — the loader migrates (D182), so
 ``Project.from_dict(p.to_dict())`` is not an identity.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 OGR Core 0.2.11 (D429) — four readers put another value in place of one
 they did not know, said nowhere, and a unit weight or a name of another

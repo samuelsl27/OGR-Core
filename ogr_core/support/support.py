@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Structural support (reinforcement) plugin system.
 
@@ -39,7 +39,7 @@ Force orientation at slip-surface intersection (the reference's convention):
     - perpendicular_to_pile — pile-shear mode
     - user_defined — arbitrary angle from positive horizontal
 
-Author: Samuel Sáez López — UPCT
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 # v0.1.437 (D414) -- a value this build does not know is said by its code

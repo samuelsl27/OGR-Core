@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Geometry sanitiser for DXF import — Phase D1.
 
@@ -34,7 +34,7 @@ All tolerances are **relative to the model diagonal**, because the same
 absolute tolerance behaves completely differently on a drawing in
 millimetres and one in metres. The percentage is a user parameter.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

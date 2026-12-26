@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.17 — the σv of the Ru model is the weight of the soil column (OGR
 Slip2D, its D249; the owner's decisions of 2026-11-29).
@@ -29,7 +29,7 @@ Invariants, each against a sum written by hand (rule 1):
 * the switch off gives back the old γ_base(sat)·depth, and it moves the
   number (rule 7).
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

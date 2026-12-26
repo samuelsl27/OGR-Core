@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Change the overall angle of a slope face — and ONLY of the face.
 
@@ -42,7 +42,7 @@ What a user means by it, and what the interface asks for now:
   documentation this follows does not move them either; the answer names
   those that were on the face.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

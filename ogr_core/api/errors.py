@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Errors an operation raises on purpose, each with a stable code.
 
@@ -18,7 +18,7 @@ code and values next to its English (``message_code``, ``message_args``,
 ``hint_code``, ``hint_args``), and :func:`from_dict` gives them back, so a
 window across the bridge can translate an error it did not raise.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

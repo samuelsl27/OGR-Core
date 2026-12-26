@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 DXF exporter — the mirror of the importer.
 
@@ -21,7 +21,7 @@ inputs, and re-importing them as geometry would be wrong. Keeping them on
 distinct names means the importer ignores them by default instead of
 turning a load arrow into a material boundary.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

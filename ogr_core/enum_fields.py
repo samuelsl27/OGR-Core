@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Fields of a dataclass that hold a member of an enumeration, always
 (OGR Core 0.2.18, D183 of OGR Slip2D).
@@ -29,7 +29,7 @@ which is fine: what they restore was converted when it was written.
 A field declared with :func:`or_none` also keeps ``None``, where ``None``
 means something (a support's "whatever its type declares").
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

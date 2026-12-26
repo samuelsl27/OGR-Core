@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Material region engine (v0.1.3).
 
@@ -30,7 +30,7 @@ of that region only on the shapely path (v0.1.197).
 
 Reference: https://shapely.readthedocs.io/en/stable/manual.html
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

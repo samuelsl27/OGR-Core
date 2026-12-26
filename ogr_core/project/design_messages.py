@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 What a design standard did to the copy an analysis computes on, with stable
 codes (v0.1.353, D335).
@@ -14,7 +14,7 @@ said about its own factoring is nested with its code
 
 Codes are ``design.*``.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

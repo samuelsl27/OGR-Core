@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The live bridge's wire format, discovery, client and answering side.
 
@@ -44,7 +44,7 @@ From OGR Slip2D's ``ogr_api/bridge.py`` (v0.1.486). What v0.2.9 changes:
 
 Only the standard library: ``ogr_core`` imports neither Qt nor ``mcp``.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

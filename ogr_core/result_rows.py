@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The per-slice and per-face numbers a result is shown and exported with,
 in ONE place for every reader: the PDF report (``ogr_core.report``),

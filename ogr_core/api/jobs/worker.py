@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The child process of a job: ``python -m ogr_core.api.jobs.worker <folder>``.
 
@@ -19,7 +19,7 @@ From OGR Slip2D's ``ogr_api/jobs/worker.py`` (v0.1.486), without its six
 analyses (they are Slip2D's targets now) and with the context object, the
 cooperative stop and the extra progress fields of v0.2.9.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

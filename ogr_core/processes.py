@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 How a program of the suite shares a calculation out across processes
 (v0.2.20): how the pool's workers are started, how they stop when the run is
@@ -76,7 +76,7 @@ committed memory (:func:`available_memory`).
 Nothing here computes or changes a number: which process runs a task is all
 it decides.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

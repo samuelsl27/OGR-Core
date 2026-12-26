@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.28 — Anisotropic Linear and modified Snowden read their anisotropic
 surface on the VERTICAL of the point (OGR Slip2D, its D488; the owner's

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Tension Crack hydraulic properties (v0.1.7).
 
@@ -7,7 +7,7 @@ Defines how water inside a Tension Crack zone exerts hydrostatic
 pressure on the slip-surface walls. Per the reference program's
 Tension Crack documentation.
 
-Author: Samuel Sáez López (UPCT).
+Author: Samuel Sáez López.
 """
 from __future__ import annotations
 # v0.1.437 (D414) -- a value this build does not know is said by its code

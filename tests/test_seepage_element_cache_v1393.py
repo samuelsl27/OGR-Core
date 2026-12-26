@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The seepage assembly keeps each element's geometry and saturated matrix.
 
@@ -37,7 +37,7 @@ Class B: the same expression on the same floats.
    kr = 1 once kept, one per element with a fractional kr.
 5. **A bad mesh or a short ``kr`` raise what they raised.**
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

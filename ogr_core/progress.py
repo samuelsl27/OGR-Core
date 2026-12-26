@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 What a running calculation tells whoever is watching it, without an argument
 threaded through every function in between (v0.1.366, D362).
@@ -22,7 +22,7 @@ None. Nothing here changes a number: a checkpoint either returns or raises.
 The exception a watcher raises is its own (the window's ``TaskCancelled``, a
 ``BaseException``, so the engine's ``except Exception`` blocks let it pass).
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

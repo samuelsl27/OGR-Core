@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Design standard partial factors — phase M6.
 
@@ -63,7 +63,7 @@ References:
         Orr, T. & Schuppener, B. (2004). Designers' Guide to EN 1997-1.
         Thomas Telford, §11.5.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

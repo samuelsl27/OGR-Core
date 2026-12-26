@@ -4,8 +4,10 @@
 se toca o vuelve sobre sí mismo se ve, se dice dónde y se rechaza como el que se cruza; y el
 constructor de regiones ya no falla con él.**
 
-Es un cambio compatible: ninguna firma pierde nada, el formato `.ogr` no cambia y un archivo guardado
-con un contorno así se abre. OGR Slip2D tiene que traducir un texto nuevo (sección 2).
+**Y ninguna institución en el núcleo** (sección 2, indicación de la propietaria del 2026-12-25).
+
+El primero es un cambio compatible: ninguna firma pierde nada, el formato `.ogr` no cambia y un archivo guardado
+con un contorno así se abre. OGR Slip2D tiene que traducir un texto nuevo (sección 3).
 
 ## 0. Lo que se encontró
 
@@ -26,7 +28,7 @@ Queda sin tocar, y es anterior a esta versión: el exterior (0,0) (10,10) (10,0)
 su centro, da **una** región de 25 m² de las dos que dibuja, porque la reparación del anillo pierde la
 otra. No puede entrar por ninguna puerta que pregunte la regla, pero un archivo guardado sí lo trae.
 
-## 1. Qué cambia
+## 1. Qué cambia en los contornos
 
 - `ogr_core/geometry/cleanup.py`:
   - `self_contact(polyline, tol=None)` devuelve `None` o un `SelfContact(kind, point)`, con `kind`
@@ -53,7 +55,21 @@ Queda fuera, por decisión de la propietaria (2026-12-26): el final «review …
 rechazos de resistencias antiguas. Los tests de OGR Slip2D fijan esas frases, así que él las acepta
 antes; las nuevas están en `docs/consumidores.md`.
 
-## 2. Lo que tiene que cambiar cada programa (regla 10)
+## 2. Ninguna institución en el núcleo
+
+La Universidad Politécnica de Cartagena figuraba como institución del programa, y no lo es:
+la universidad es solo donde se hace el doctorado y no tiene otra vinculación con la suite (indicación de la propietaria del 2026-12-25).
+
+- **`ProjectSummary.company` nace vacío.** Nacía con «UPCT»: todo proyecto nuevo de cualquier usuario decía en su resumen
+  y en su informe que la empresa era la universidad. Un `.ogr` guardado conserva lo que lleve escrito; uno sin ese
+  campo se lee ahora vacío. El informe escribe «—» en un campo vacío, como ya hacía.
+- **El pie del informe PDF** nombra solo al autor.
+- `ogr_core.__institution__` desaparece. Nadie lo leía en los repositorios de la suite.
+- La cabecera de copyright de cada archivo, `LICENSE` (solo el aviso del final), `CLA.md`, `CONTRIBUTORS.md` y los README
+  nombran solo al autor.
+- Tests: `test_no_institution_v0236.py`.
+
+## 3. Lo que tiene que cambiar cada programa (regla 10)
 
 - **OGR Slip2D**:
   - El español de `SELF_TOUCHING`. Hasta entonces la ventana lo enseña en inglés.
@@ -62,15 +78,18 @@ antes; las nuevas están en `docs/consumidores.md`.
     `len(vertices) >= 4 and has_self_intersections(...)` y dicen «crosses itself»: se saltan la espina
     de tres vértices y dicen que se cruza lo que solo se toca. `self_contact` da las dos cosas.
   - El aviso al abrir un archivo y el de después de importar un DXF.
+  - Por la sección 2, nada más: `tests/test_report_spanish_v1355.py` compara el informe texto a texto. Ya acepta el pie y la empresa
+    nuevos cuando el núcleo es la 0.2.36 o posterior.
 - **OGR FEM2D**: nada. Un `.ogr` cuyo exterior no da regiones ya lo rechaza al importarlo, con su
   mensaje; antes le llegaba el `AttributeError`.
+- **OGR GUI**: nada.
 
 | Dónde | Valor | Inglés |
 |---|---|---|
 | `Refusal.code` `self_intersecting`, `rules.SELF_INTERSECTING` | sin cambios | The edit makes the boundary cross itself. |
 | `Refusal.code` `self_intersecting`, `rules.SELF_TOUCHING` | nuevo | The edit makes the boundary touch itself or fold back on itself. |
 
-## 3. Pruebas
+## 4. Pruebas
 
 | Qué | Resultado |
 |---|---|

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Parameter Calculator — phase M6.
 
@@ -27,7 +27,7 @@ Two things the implementation is careful about:
   Numbers typed without that context are the usual source of a wrong
   Hoek-Brown envelope.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

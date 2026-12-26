@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """Material-property management with plugin-based constitutive laws."""
 from . import builtin_models  # noqa: F401  — ensures registration on import
 from .builtin_models import (

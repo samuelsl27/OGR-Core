@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Lateral force on a row of stabilizing piles — Ito and Matsui (1975).
 
@@ -68,7 +68,7 @@ implementation can be validated against were computed with the original
 equations, and replacing them would leave the validation with nothing to
 check.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

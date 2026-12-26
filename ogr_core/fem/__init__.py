@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The finite-element data the project stores (v0.1.342, D337).
 
@@ -21,7 +21,7 @@ There is no registry the engine would fill at import: loading a model
 before importing the engine would then leave ``fem_mesh = None``, and the
 next save would write the mesh away without a word.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from .mesh import (  # noqa: F401
     DEGENERATE_SHAPE_RATIO,

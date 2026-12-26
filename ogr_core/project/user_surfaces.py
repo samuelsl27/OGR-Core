@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Whose a surface of a run is: the search's, or one the user drew.
 
@@ -12,7 +12,7 @@ copy; asking a second rule of its own, the report answered differently for
 anything that is not a real ``SearchResult`` (the review of 0.1.448). One
 rule, in the lowest layer that has the question.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

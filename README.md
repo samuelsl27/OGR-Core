@@ -89,4 +89,4 @@ Every file carries its SPDX identifier, and a test fails if any is missing.
 Contributions are accepted under the terms of [`CLA.md`](CLA.md); see
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-© 2026 Samuel Sáez López — Universidad Politécnica de Cartagena.
+© 2026 Samuel Sáez López.

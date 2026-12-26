@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The seepage data the project stores: boundary conditions and results, and
 the closed-form identities that rebuild a result's derived fields.
@@ -11,7 +11,7 @@ rebuilt these from a ``.ogr`` by importing the solver module; they are data,
 so they are the core's. Spec 009 (F1) moved the solver itself next to them
 (``ogr_core.fem.seepage``), which re-exports every name.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

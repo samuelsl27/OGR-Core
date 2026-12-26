@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.23 — the rules of the water on explicit data, without a project
 (``ogr_core.hydraulic.water_rules``; asked for by OGR FEM2D, its spec 010,
@@ -32,7 +32,7 @@ check.)
 Every argument moves the number (rule 7). The module imports no project,
 read in its source and at run time.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

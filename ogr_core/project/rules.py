@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Model invariants that used to live only in the interface.
 
@@ -19,7 +19,7 @@ the six captions of v0.1.165 (D96) came to say different things.
 Nothing here imports Qt or the solver packages. Messages are English, like
 every message the engine produces; the interface translates its own.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

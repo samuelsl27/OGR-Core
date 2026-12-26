@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 From which end a support is read: the one rule the engine and the interface
 both ask.
@@ -32,7 +32,7 @@ v0.1.254 (D97). It was asked in three places and answered in three ways:
 :func:`crest_reading` is now the only place that decides, and all of them
 ask it.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

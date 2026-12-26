@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Turn JSON values into what the model's dataclasses declare.
 
@@ -20,7 +20,7 @@ sentences are coded (``ogr_core.api.messages``), and what named Slip2D's
 settings (the root ``settings``, the example ``methods.num_slices``, the
 operation that lists the fields) is an argument of :func:`resolve_field`.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

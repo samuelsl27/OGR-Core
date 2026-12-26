@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Messages with a stable code (v0.1.333, D314).
 
@@ -29,7 +29,7 @@ shows its own text.
 No Qt here. The core and the engines build messages; the interface
 translates them (``ogr_gui.core_messages``).
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

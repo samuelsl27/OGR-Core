@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 External loads applied to the geotechnical model.
 
@@ -8,7 +8,7 @@ Implements three load classes:
     - LineLoad        : force per unit length [kN/m] at a point
     - SeismicLoad     : pseudo-static body force applied to every slice
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 # v0.1.437 (D414) -- a value this build does not know is said by its code

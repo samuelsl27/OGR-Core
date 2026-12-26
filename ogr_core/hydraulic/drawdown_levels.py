@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The two reservoir levels of a rapid drawdown, and which line is which.
 
@@ -17,7 +17,7 @@ and returned the factor of safety from BEFORE the drawdown. Now every
 procedure asks the same function which level is which, so there is only
 one answer to keep right.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

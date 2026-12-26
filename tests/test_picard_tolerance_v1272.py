@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.1.272 (D267) — what the tolerance of the unsaturated Picard loop
 measures, pinned on the rectangular Gardner dam of ``test_unsaturated_v127``.

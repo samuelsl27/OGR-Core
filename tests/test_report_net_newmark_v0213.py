@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.13 — the report says of the critical surface of a Newmark run with
 upslope sliding what the run did (OGR Slip2D 0.1.499, its D437).

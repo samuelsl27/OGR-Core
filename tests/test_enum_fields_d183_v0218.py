@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.18 — a field that holds an enumeration holds a MEMBER, whatever the
 code that builds the object wrote (OGR Slip2D, its D183;

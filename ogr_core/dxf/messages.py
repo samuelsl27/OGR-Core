@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The codes of the DXF import's messages (v0.1.334, D314).
 
@@ -15,7 +15,7 @@ with a sample, with the 0.1.333 expression. ``DANGLING_END`` is the
 exception since OGR Core 0.2.35 (D520 of OGR Slip2D): it said the region
 would not close, and it does, because the region builder extends that end.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

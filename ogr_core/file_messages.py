@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The refusals of the readers of a ``.ogr``, with their codes (v0.1.437, D414).
 
@@ -33,7 +33,7 @@ the first was read with another value, said nowhere.
 
 No dependency on the rest of the core, so every reader can import it.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """Where a slip surface meets the ground, in one place (v0.1.447, D424).
 
 Two readers need it: the report's «Global Minimums» block, in the core, and

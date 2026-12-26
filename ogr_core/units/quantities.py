@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Physical quantities used throughout OGR Suite.
 
@@ -7,7 +7,7 @@ Each Quantity is a category of measurement (length, force, pressure, ...).
 Unit conversion functions in :mod:`conversions` map values between SI
 (internal) and any user unit system.
 
-Author: Samuel Sáez López — UPCT
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

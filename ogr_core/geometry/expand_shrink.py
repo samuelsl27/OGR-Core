@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Expand/Shrink algorithm for the External Boundary, following the
 behaviour the reference program documents.
 
-v0.1.6 — Samuel Sáez López (UPCT).
+v0.1.6 — Samuel Sáez López.
 
 Given:
     ext          — the current External Boundary (closed polyline, CCW)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.2.10 — the report's row for Sarma's number of wedges says it is the
 number ASKED FOR, not the least (OGR Slip2D, its D454, v0.1.488).
