@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Streamlines of the Darcy velocity on a mesh of linear triangles
 (v0.1.332, D329b).
@@ -20,7 +20,7 @@ equations (phi and psi are the real and imaginary parts of w = z^2), so its
 streamlines are the hyperbolas x*y = constant. A uniform field gives
 straight lines.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

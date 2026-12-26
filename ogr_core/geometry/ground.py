@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The ground surface of an external boundary — ONE definition, for everybody.
 
@@ -53,7 +53,7 @@ happens to span x — on the upper envelope a vertical segment is worth its
 TOP end, on the lower one its BOTTOM end, and returning the midpoint (as
 one of them did) is worth neither.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

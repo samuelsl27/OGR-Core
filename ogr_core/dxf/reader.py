@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 DXF reader and layer catalogue — Phase D0 of the DXF import plan.
 
@@ -55,7 +55,7 @@ aliases (including Spanish ones), but the match is only a **proposal**:
 the dialog lets the user override every layer, including unrecognised ones
 such as the ubiquitous ``0``.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

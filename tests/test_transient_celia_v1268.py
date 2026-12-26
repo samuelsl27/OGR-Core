@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 v0.1.268 (D191) — the transient solver against the infiltration problem
 of Celia, Bouloutas & Zarba (1990), the paper its modified Picard

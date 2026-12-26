@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The notes of the strong-motion record reader, with stable codes (v0.1.434,
 D412).
@@ -17,7 +17,7 @@ because it is shown alone, beside a record that was read; the others are the
 reason a program writes after its own words («Nothing was imported: no
 numeric data») and stay phrases.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

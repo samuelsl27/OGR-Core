@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Command pattern for Undo/Redo.
 
@@ -13,7 +13,7 @@ Benefits:
     - easy debugging: commands have human-readable ``description``
     - the CLI bypasses the stack (it does not need undo)
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

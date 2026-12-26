@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Earthquake acceleration-time histories.
 
@@ -23,7 +23,7 @@ Two decisions, both deliberate:
   are comparable at the point of use, which is where a forgotten factor
   of 981 would hide.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

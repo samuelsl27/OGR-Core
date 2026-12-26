@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The registry of named operations.
 
@@ -26,7 +26,7 @@ each have their own, and nothing in the core is shared between them.
 
     OPERATIONS.call(ws, "model_new", name="Demo")
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

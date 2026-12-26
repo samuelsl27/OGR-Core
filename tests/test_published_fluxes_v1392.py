@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The seepage solver computes element fluxes for the results it publishes.
 
@@ -31,7 +31,7 @@ the same numbers.
    ``solve`` still computes them by default, and ``fluxes=False`` leaves
    them out without moving the heads or the reactions.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

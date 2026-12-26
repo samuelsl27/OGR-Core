@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The soil column above a point, and the vertical pressure of the loads on
 the ground: what a slice weighs and what a support feels.
@@ -14,7 +14,7 @@ the engine. The slicer imports these names back, unchanged.
 The switch :data:`SIGNED_SURFACE_PRESSURE` moved with the function that
 reads it, and lives only here.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

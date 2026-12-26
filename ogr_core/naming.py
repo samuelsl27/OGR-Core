@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The names the program gives what it creates, in one place (v0.1.436, D415).
 
@@ -22,7 +22,7 @@ Import Properties, materials and support types alike, which each kept their
 own copy of :func:`numbered_name`. No dependency on the rest of the core,
 so the loads and the supports can import it without a cycle.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

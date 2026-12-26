@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Anisotropic surface — a polyline that says which way the bedding runs.
 
@@ -58,7 +58,7 @@ The surface is an independent modelling entity: it is never intersected
 with other boundaries, never defines a material region and never reaches
 the mesh. It exists only to be asked this question.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

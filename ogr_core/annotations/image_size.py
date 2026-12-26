@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The size in pixels of an image file, from its header (v0.1.337).
 
@@ -24,7 +24,7 @@ place under a slope have their size at a fixed place in the header:
 Anything else, or a file that cannot be read, is None: the caller draws the
 frame a missing picture is drawn with.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

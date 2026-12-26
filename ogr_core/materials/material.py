@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Material: a named bundle of physical properties.
 
@@ -7,7 +7,7 @@ A Material couples a :class:`StrengthModel` with the unit weights, pore-pressure
 configuration, and visual rendering attributes. This is what the user
 "paints" onto regions of the model.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 # v0.1.437 (D414) -- a value this build does not know is said by its code

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The messages of the geometry editions, with stable codes (v0.1.434, D412).
 
@@ -21,7 +21,7 @@ from ``exc.args[0]`` (``ogr_gui.core_messages.error_text``).
 The two notes count with «(s)» on purpose: a singular variant would change
 the English for one support or one load.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

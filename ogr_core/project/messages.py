@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 The messages of the project's rules and settings, with stable codes
 (v0.1.347, D335).
@@ -18,7 +18,7 @@ A sentence assembled from English words ("left" / "right", "lower" /
 The coarse ``Refusal.code`` stays what it was -- a program branches on it --
 and the message carries this finer code.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

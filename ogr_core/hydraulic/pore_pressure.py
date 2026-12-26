@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Pore-pressure computation at an arbitrary point in the model.
 
@@ -25,7 +25,7 @@ FINDS the data in the project — the surface a material is assigned to, the
 soil column over the point, the finite-element field — and hands them to
 those rules, with the same numbers to the last bit.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 

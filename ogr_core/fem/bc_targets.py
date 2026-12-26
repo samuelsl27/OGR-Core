@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Samuel Sáez López — Universidad Politécnica de Cartagena
+# Copyright (C) 2026 Samuel Sáez López
 """
 Where a seepage boundary condition goes — geometric targets on the mesh
 boundary.
@@ -24,7 +24,7 @@ changes between the stages of a drawdown is one number.
 Everything here is pure: a mesh in, node ids out. No project, no Qt, no
 solver state.
 
-Author: Samuel Sáez López (UPCT)
+Author: Samuel Sáez López
 """
 from __future__ import annotations
 
