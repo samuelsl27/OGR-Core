@@ -190,6 +190,11 @@ def build_regions(
     is inside the External and on no other boundary: the builder extends it
     in a straight line, and said so nowhere. The regions are the same with it
     or without it, and the pure builder leaves it empty too.
+
+    OGR Core 0.2.36 (D526 of OGR Slip2D) -- an External that touches or
+    crosses itself so that it is several polygons and not one gives no
+    regions: an empty list, like an External with no area. It raised an
+    ``AttributeError``. ``cleanup.self_contact`` says where it touches.
     """
     if external.btype != BoundaryType.EXTERNAL or not external.polyline.closed:
         return []
@@ -369,6 +374,10 @@ def _build_regions_shapely(
         if not ext_poly.is_valid:
             ext_poly = ext_poly.buffer(0)
         if ext_poly.is_empty:
+            return []
+        # OGR Core 0.2.36 (D526) -- several polygons: which of them is the
+        # ground is not for the builder to guess
+        if ext_poly.geom_type != "Polygon":
             return []
     except Exception:  # noqa: BLE001
         return []

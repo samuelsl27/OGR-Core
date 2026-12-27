@@ -44,12 +44,14 @@ class Refusal:
     ``message`` is for a person or a language model to read. ``cause``
     (v0.1.229) is the refusal of a part, when the whole is refused because
     of it: an interface that translates by code can then say which part and
-    why.
+    why. ``point`` (OGR Core 0.2.36, D526 of OGR Slip2D) is where in the
+    model, ``(x, y)``, when the refusal is about one place.
     """
 
     code: str
     message: str
     cause: Optional["Refusal"] = None
+    point: Optional[tuple] = None
 
 
 #: Boundary types a model may hold at most one of. EXTERNAL is here
@@ -95,9 +97,10 @@ def boundary_refusal(project, btype: BoundaryType, *,
     the type:
 
     * ``external_not_closed`` -- an External from an open polyline;
-    * ``self_intersecting`` -- a polyline of 4 vertices or more that crosses
-      itself (``has_self_intersections``), the agent's check since it
-      existed, now asked by every door that adds a boundary.
+    * ``self_intersecting`` -- a polyline that crosses itself
+      (``self_contact``), the agent's check since it existed, now asked by
+      every door that adds a boundary; and since OGR Core 0.2.36 one that
+      touches or folds back on itself, with the point.
 
     Without ``polyline`` the answer is the one of always: a caller that
     asks with the type alone (greying a drawing action) is not moved.
@@ -131,20 +134,31 @@ def boundary_refusal(project, btype: BoundaryType, *,
 
 #: OGR Core 0.2.14 (D444) -- the agent's sentence, now the rule's
 SELF_INTERSECTING = "The edit makes the boundary cross itself."
+#: OGR Core 0.2.36 (D526) -- the same code, ``self_intersecting``, for a
+#: boundary that touches itself without crossing: the programs refuse by it
+SELF_TOUCHING = ("The edit makes the boundary touch itself or fold back on "
+                 "itself.")
 
 
 def polyline_refusal(btype, polyline) -> Optional[Refusal]:
     """Why ``polyline`` cannot be the line of a boundary of type ``btype``,
     or None (OGR Core 0.2.14, D444): an External only from a closed one,
     which is what the region builder reads, and no boundary that crosses
-    itself. :func:`boundary_refusal` asks it when given the polyline."""
-    from ..geometry.cleanup import has_self_intersections
+    itself. :func:`boundary_refusal` asks it when given the polyline.
+
+    OGR Core 0.2.36 (D526 of OGR Slip2D, the owner's decision) -- nor one
+    that touches or folds back on itself, of any type and any number of
+    vertices. The refusal carries the ``point``."""
+    from ..geometry.cleanup import CROSSES, self_contact
     btype = BoundaryType(btype) if not isinstance(btype, BoundaryType) \
         else btype
     if btype == BoundaryType.EXTERNAL and not polyline.closed:
         return Refusal("external_not_closed", EXTERNAL_NOT_CLOSED)
-    if len(polyline.vertices) >= 4 and has_self_intersections(polyline):
-        return Refusal("self_intersecting", SELF_INTERSECTING)
+    contact = self_contact(polyline)
+    if contact is not None:
+        return Refusal("self_intersecting",
+                       SELF_INTERSECTING if contact.kind == CROSSES
+                       else SELF_TOUCHING, point=contact.point)
     return None
 
 

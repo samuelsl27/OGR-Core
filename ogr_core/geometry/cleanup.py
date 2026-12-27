@@ -11,7 +11,7 @@ Implements:
     - Duplicate vertex removal (tolerance-based)
     - Collinear vertex simplification (Ramer-Douglas-Peucker)
     - Polyline-polyline intersection detection and vertex insertion
-    - Self-intersection detection
+    - Detection of a polyline that crosses or touches itself
     - Closing of nearly-closed polylines
 
 Author: Samuel Sáez López
@@ -19,7 +19,10 @@ Author: Samuel Sáez López
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Iterable, Optional
+
+import numpy as np
 
 from .boundary import Boundary
 from .primitives import Polyline, Vertex, segments_of
@@ -186,12 +189,113 @@ def find_intersections(a: Polyline, b: Polyline) -> list[Vertex]:
     return result
 
 
-def has_self_intersections(polyline: Polyline) -> bool:
-    """Check whether a polyline crosses itself (excluding adjacent segments)."""
+#: The two ways a polyline meets itself (:class:`SelfContact`).
+TOUCHES = "touches"
+CROSSES = "crosses"
+
+
+@dataclass(frozen=True)
+class SelfContact:
+    """Where a polyline meets itself (OGR Core 0.2.36, D526 of OGR Slip2D).
+
+    ``kind`` is :data:`TOUCHES` (it folds back on itself, or one of its
+    vertices is on a segment that is not its own) or :data:`CROSSES`.
+    ``point`` is where: the tip of a fold, the vertex that touches, or the
+    crossing.
+    """
+
+    kind: str
+    point: tuple[float, float]
+
+
+def self_contact(polyline: Polyline,
+                 tol: Optional[float] = None) -> Optional[SelfContact]:
+    """The first place where ``polyline`` touches or crosses itself, or None.
+
+    OGR Core 0.2.36 (D526 of OGR Slip2D). Only a clean crossing of two
+    segments was seen. A ring drawn (0, 0) (40, 0) (25, 0) (15, 10) (0, 10)
+    folds back along its base and passed for a ground 40 m wide, and one
+    that touches itself at a point made the region builder raise.
+
+    Asked in this order: a fold between two consecutive segments, a vertex
+    within ``tol`` of a segment that is not its own (a repeated vertex and
+    two overlapping segments are that too), and a crossing. Two equal
+    CONSECUTIVE vertices are a duplicate, which :func:`inspect_boundaries`
+    counts, and no contact; in a closed polyline the last and the first are
+    consecutive.
+
+    ``tol`` defaults to :func:`closing_tolerance`, relative to the polyline
+    itself and not to the model: the door that adds a boundary and the
+    inspection of the model it is in then give the same answer.
+    """
+    if tol is None:
+        tol = closing_tolerance(polyline)
+    probe = Polyline(vertices=list(polyline.vertices), closed=polyline.closed)
+    remove_duplicate_vertices(probe, tol)
+    if len(probe.vertices) >= 3:
+        at = (_fold(probe.vertices, probe.closed, tol)
+              or _vertex_on_segment(probe.vertices, probe.closed, tol))
+        if at is not None:
+            return SelfContact(TOUCHES, at.as_tuple())
+    # on the vertices as they are, duplicates included, as always
+    at = _crossing(polyline)
+    return None if at is None else SelfContact(CROSSES, at.as_tuple())
+
+
+def _fold(verts: list, closed: bool, tol: float) -> Optional[Vertex]:
+    """The tip of the first fold: a vertex whose two segments lie one on the
+    other, so that the far end of one is on the other."""
+    n = len(verts)
+    for i in range(n) if closed else range(1, n - 1):
+        a, tip, b = verts[i - 1], verts[i], verts[(i + 1) % n]
+        if (_distance_to_segment(b, a, tip) <= tol
+                or _distance_to_segment(a, tip, b) <= tol):
+            return tip
+    return None
+
+
+def _distance_to_segment(p: Vertex, a: Vertex, b: Vertex) -> float:
+    dx, dy = b.x - a.x, b.y - a.y
+    length2 = dx * dx + dy * dy
+    t = 0.0
+    if length2 > 0.0:
+        t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / length2
+        t = max(0.0, min(1.0, t))
+    return math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+
+
+def _vertex_on_segment(verts: list, closed: bool,
+                       tol: float) -> Optional[Vertex]:
+    """The first vertex within ``tol`` of a segment it is not an end of.
+    :func:`_distance_to_segment` for every segment at once: a boundary from
+    a DXF can have thousands of vertices."""
+    pts = np.array([(v.x, v.y) for v in verts], dtype=float)
+    n = len(pts)
+    m = n if closed else n - 1          # segment j goes from j to j + 1
+    start = pts[:m]
+    d = pts[(np.arange(m) + 1) % n] - start
+    length2 = np.einsum("ij,ij->i", d, d)
+    length2[length2 == 0.0] = 1.0
+    for i in range(n):
+        w = pts[i] - start
+        t = np.clip(np.einsum("ij,ij->i", w, d) / length2, 0.0, 1.0)
+        off = w - t[:, None] * d
+        near = np.hypot(off[:, 0], off[:, 1]) <= tol
+        if i < m:
+            near[i] = False             # the segment that leaves it
+        if i > 0 or closed:
+            near[i - 1] = False         # and the one that arrives
+        if near.any():
+            return verts[i]
+    return None
+
+
+def _crossing(polyline: Polyline) -> Optional[Vertex]:
+    """The first proper crossing of two segments that are not consecutive."""
     verts = polyline.vertices
     n = len(verts)
     if n < 4:
-        return False
+        return None
 
     # Build the segment list, including the closing segment if closed
     segments: list[tuple[Vertex, Vertex]] = [
@@ -207,12 +311,20 @@ def has_self_intersections(polyline: Polyline) -> bool:
             # geometric-error sense. Skip the wrap-around adjacency too.
             if polyline.closed and i == 0 and j == m - 1:
                 continue
-            if _segment_intersection(
+            at = _segment_intersection(
                 segments[i][0], segments[i][1],
                 segments[j][0], segments[j][1],
-            ):
-                return True
-    return False
+            )
+            if at is not None:
+                return at
+    return None
+
+
+def has_self_intersections(polyline: Polyline,
+                           tol: Optional[float] = None) -> bool:
+    """Whether a polyline crosses, touches or folds back on itself: whether
+    :func:`self_contact`, which also says where, finds anything."""
+    return self_contact(polyline, tol) is not None
 
 
 # ------------------------------------------------------------------
@@ -259,6 +371,12 @@ def inspect_boundaries(boundaries: Iterable[Boundary],
     the boundary, its ``end`` (0 or -1), the point (``x``, ``y``), where it
     reaches the External (``reach_x``, ``reach_y``), the ids of the
     boundaries it ``crosses`` and whether it ``reenters`` the External.
+
+    OGR Core 0.2.36 (D526 of OGR Slip2D) -- ``self_intersects`` is also true
+    for a boundary that touches or folds back on itself. ``self_contact``
+    says which (``"touches"`` or ``"crosses"``, None when neither) and
+    ``self_contact_at`` where (``[x, y]`` or None): :func:`self_contact`,
+    with its own tolerance and not ``tol``.
     """
     boundaries = list(boundaries)
     if tol is None:
@@ -268,13 +386,17 @@ def inspect_boundaries(boundaries: Iterable[Boundary],
         probe = Polyline(vertices=list(b.polyline.vertices),
                          closed=b.polyline.closed)
         dups = remove_duplicate_vertices(probe, tol)
+        contact = self_contact(b.polyline)
         rows.append({
             "id": b.id,
             "type": b.btype.name.lower(),
             "name": b.name,
             "n_vertices": len(b.polyline.vertices),
             "duplicate_vertices": dups,
-            "self_intersects": has_self_intersections(b.polyline),
+            "self_intersects": contact is not None,
+            "self_contact": None if contact is None else contact.kind,
+            "self_contact_at": None if contact is None
+            else list(contact.point),
             "open_external": (b.btype.name == "EXTERNAL"
                               and not b.polyline.closed),
         })

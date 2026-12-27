@@ -11,6 +11,7 @@ from .cleanup import (
     find_intersections,
     has_self_intersections,
     remove_duplicate_vertices,
+    self_contact,
     simplify_rdp,
 )
 from .expand_shrink import (
@@ -44,6 +45,7 @@ __all__ = [
     "cleanup_boundaries",
     "find_intersections",
     "has_self_intersections",
+    "self_contact",
     "remove_duplicate_vertices",
     "simplify_rdp",
     "translate",
