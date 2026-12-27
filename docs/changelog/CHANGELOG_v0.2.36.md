@@ -97,3 +97,18 @@ la universidad es solo donde se hace el doctorado y no tiene otra vinculación c
 | Regiones de los modelos distintos de esos archivos y de 750 al azar (taludes, contactos abiertos y lentes) | 1117 modelos, 4690 regiones idénticas, vértice a vértice |
 | Los mismos contornos en metros, en milímetros, en UTM, en UTM y milímetros, y a 1 cm en UTM | La misma respuesta y el mismo punto en los cinco |
 | Tiempo con 5000 vértices | 8,4 s, de ellos 7,8 s del cruce de antes |
+| Suite entera, `--jobs 8` (Windows), en `0.2.36.dev0` y otra vez con el número 0.2.36 y este changelog | 1597 de 1597 las dos veces, código 0, sin fugas |
+
+Los programas, en Windows, enteros, con `--jobs 4 --dev-core` (regla 8), contra `2cbf395`, que lleva
+los dos cambios (2026-12-27). El código es el de esta versión, salvo el número. Ninguna otra suite del
+mismo programa corrió a la vez:
+
+| Qué | Resultado |
+|---|---|
+| OGR Slip2D `d804b87` (0.1.621, fija `v0.2.35`) | 8417 casos: 8415 pasan, 0 fallos, 2 saltados, ninguna fuga, código 0 |
+| OGR FEM2D `1d44367` (0.0.180, fija `v0.2.26`) | 2969 casos: 2969 pasan, ninguna fuga, código 0 |
+
+`test_gui_interpret_v0015.py::TestD15::test_case_005` de FEM2D, el cronómetro con tope de 1,0 s que ya
+salió en la v0.2.33, la v0.2.34 y la v0.2.35, esta vez pasa. El día antes, con otro programa ocupando
+unos 13 núcleos, falló igual con el `v0.2.26` que FEM2D fija (1,07 a 1,15 s) y con este núcleo (1,14 a
+1,21 s).
