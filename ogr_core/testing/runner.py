@@ -240,8 +240,35 @@ def _skip(reason: str = ""):
     raise Skipped(reason)
 
 
+class _XfailMark:
+    """What ``pytest.mark.xfail(...)`` gives here: it can be made, not used.
+
+    This runner has no expected failures. A decorator that did nothing would
+    let a test say it is one and never be it, so using it is an error.
+    """
+
+    def __call__(self, test):
+        raise NotImplementedError(
+            f"{getattr(test, '__name__', test)}: this runner has no xfail")
+
+
+class _FakeMark:
+    """``pytest.mark``, with the one mark a library asks for.
+
+    v0.2.37 — NumPy 2.6.0 makes an ``xfail`` mark when ``numpy.testing`` is
+    imported, if ``import pytest`` works, and SciPy imports that module. With
+    no ``mark`` in the shim, every test that reached SciPy failed. Any other
+    mark is still an ``AttributeError``: none does anything in this runner.
+    """
+
+    @staticmethod
+    def xfail(*_args, **_kwargs) -> _XfailMark:
+        return _XfailMark()
+
+
 class _FakePytest:
     approx = staticmethod(_approx)
+    mark = _FakeMark()
     raises = staticmethod(_raises)
     skip = staticmethod(_skip)
     #: This shim, as opposed to a real pytest.

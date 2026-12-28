@@ -27,6 +27,10 @@ consecuencias que conviene saber:
   `KeepTogether`: dentro del bloque que forma con el título, pide una altura sin fin y el bloque
   nunca cabe. Le pasa hoy a «Critical Surface by Method» cuando la figura no cabe en lo que queda de
   página. La sección nueva no lo usa.
+- **NumPy 2.6.0 dejó la CI en rojo el día en que salió (2026-12-28).** Al importar `numpy.testing`, y
+  SciPy lo importa, crea una marca `pytest.mark.xfail` si encuentra un `pytest`; encontraba el simulado
+  del runner, que no tenía `mark`. Fallaron 65 tests con Python 3.12 y otros tantos con 3.13. Solo
+  afecta a quien corre los tests con el runner.
 
 Quedan sin tocar, porque el informe sin las figuras nuevas tenía que salir igual: ese título de
 «Critical Surface by Method» y el `LayoutError` de una figura muy alta en `figures`.
@@ -48,12 +52,17 @@ Quedan sin tocar, porque el informe sin las figuras nuevas tenía que salir igua
   una sola vez para los tres dibujos; con texto, `Label(texto, punto, "beside")`.
 - `ogr_core/dxf/annotation_export.py`: el ▽ son tres `LWPOLYLINE` en línea continua y sin relleno, y su
   `TEXT`.
-- Tests: `test_no_default_author_v0237.py`, `test_report_extra_figures_v0237.py` y
+- `ogr_core/testing/runner.py`: el `pytest` simulado tiene `mark` con solo `xfail`, que se puede crear,
+  como hace NumPy, y da error si un test lo usa: el runner no tiene fallos esperados. Cualquier otra
+  marca sigue siendo un `AttributeError`. Su test, `test_runner_mark_v0237.py`, 4 casos.
+- Tests de los tres pedidos: `test_no_default_author_v0237.py`, `test_report_extra_figures_v0237.py` y
   `test_water_level_annotation_v0237.py`, 23 casos. Contra la v0.2.36 fallan 21; los otros dos fijan
   que un autor guardado se conserva y que `ogr_core.__author__` no cambia.
 
 ## 2. Lo que tiene que cambiar cada programa (regla 10)
 
+- **Los dos programas**: subir la fijación. La CI de cada uno usa el runner del núcleo que fija, y uno
+  anterior a este falla con NumPy 2.6.
 - **OGR Slip2D**:
   - Cuatro tests suyos fijan lo de antes. `test_labels_spanish_v1321.py` y
     `test_annotations_drawn_v1330.py` piden un nombre y un caso dibujado para cada `AnnotationKind`:
@@ -78,10 +87,11 @@ Quedan sin tocar, porque el informe sin las figuras nuevas tenía que salir igua
 
 | Qué | Resultado |
 |---|---|
-| Suite entera, `--jobs 8` (Windows), en `0.2.37.dev0` con el número 0.2.37 puesto y otra vez con este changelog | 1620 de 1620 las dos veces, código 0, sin fugas |
+| Suite entera, `--jobs 8` (Windows, NumPy 2.5.5), con el número 0.2.37 | 1624 de 1624, código 0, sin fugas |
 
 Los programas, en Windows, enteros, con `--jobs 4 --dev-core` (regla 8), contra `b82a0d2`, que lleva
-los tres cambios (2026-12-28). El código es el de esta versión, salvo el número. Ninguna otra suite del
+los tres cambios (2026-12-28). El código es el de esta versión, salvo el número y el `mark` del runner,
+que ningún test de los programas usa y que NumPy 2.5.5, la de este PC, no pide. Ninguna otra suite del
 mismo programa corrió a la vez:
 
 | Qué | Resultado |
