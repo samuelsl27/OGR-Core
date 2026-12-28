@@ -201,7 +201,8 @@ def generate_report(
     output_path : str
         Destination .pdf path.
     author, company, title : str, optional
-        Override the project-summary fields.
+        Override the project-summary fields. An author or a company that is
+        empty, or only spaces, in both places prints no row (v0.2.37).
     factor_report : FactorReport, optional
         The run's design-factor report (v0.1.242, D226a). With partial
         factors applied, the report says which, and the headline number is
@@ -251,8 +252,8 @@ def generate_report(
     standard_of = standard_name or str
     load_of = load_name or str
     summary = project.settings.summary
-    author = author or summary.author or ""
-    company = company or summary.company or ""
+    author = _written(author) or _written(summary.author)
+    company = _written(company) or _written(summary.company)
     # v0.1.433 (D411) -- a default title is the program's, not the user's:
     # in the reader's language (it printed «Untitled Project» in Spanish);
     # a title the user wrote is data. Asked of the title that is PRINTED,
@@ -364,7 +365,10 @@ def generate_report(
         return t
 
     # ---- Title -----------------------------------------------------
-    story.append(Paragraph(title, h_title))
+    # v0.2.37 -- the title, the author, the company and a load's name are the
+    # user's text, and a Paragraph reads markup: «R&D» printed «R&D;», «<SL>»
+    # vanished and an unclosed «<b>» left no report at all
+    story.append(Paragraph(escape(title), h_title))
     story.append(Paragraph(
         "OGR Slip2D — OpenGeoRock Suite", h_sub))
 
@@ -374,11 +378,12 @@ def generate_report(
     # said the project's name, and the demo had never been saved
     path = getattr(project, "file_path", None)
     now = datetime.now().strftime(STAMP_FORMAT)
+    signed = [(label, escape(value)) for label, value in
+              ((T("Author"), author), (T("Company"), company)) if value]
     story.append(kv_table([
-        (T("Project Title"), title),
+        (T("Project Title"), escape(title)),
         (T("File"), escape(str(path)) if path else T("not saved")),
-        (T("Author"), author or "—"),
-        (T("Company"), company or "—"),
+        *signed,
         # v0.1.417 (D351) -- in local time and in the format of the line
         # below: it was the stored ISO stamp, in UTC and to the microsecond
         (T("Date Created"), local_timestamp(summary.date_created) or now),
@@ -600,10 +605,11 @@ def generate_report(
             # v0.1.436 (D415) -- a load the program named reads by its kind
             # and magnitude, which already say «load»: «Carga 'Carga
             # distribuida — 25.0 kN/m²'» said it twice (review of 0.1.436)
+            shown = escape(str(load_of(name)))
             if load_name is not None and not getattr(name, "given", True):
-                rows.append((load_of(name), text))
+                rows.append((shown, text))
             else:
-                rows.append((T("Load '{0}'").format(load_of(name)), text))
+                rows.append((T("Load '{0}'").format(shown), text))
         story.append(kv_table(rows))
         story.append(Spacer(1, 4))
 
@@ -717,6 +723,12 @@ def generate_report(
 
     doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
     return output_path
+
+
+def _written(text) -> str:
+    """What somebody wrote in a field of the summary, without the spaces
+    around it: empty when it is only spaces."""
+    return str(text or "").strip()
 
 
 def _same(text):
