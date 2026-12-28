@@ -237,6 +237,17 @@ class SupportType(ABC):
     # support_force_at_head_refusal`` refuses it on any other type.
     FORCE_AT_HEAD: ClassVar[bool] = False
 
+    @classmethod
+    def undeclared(cls) -> "SupportType":
+        """The set a placed support of this class computes with when the
+        project defines none (rule 3 of :func:`resolve_support_type`).
+
+        A set with the defaults. A type overrides it when a default changes
+        and such a file, which says nothing of it, has to keep the number it
+        had: see :class:`~ogr_core.support.helical_anchor.HelicalAnchor`.
+        """
+        return cls()
+
     @abstractmethod
     def force_at(
         self, distance_from_head: float, total_length: float,
@@ -438,7 +449,7 @@ def resolve_support_type(project, support) -> Optional[SupportType]:
         if getattr(st, "TYPE_ID", None) == tid:
             return st
     cls = _SUPPORT_REGISTRY.get(tid)
-    return cls() if cls is not None else None
+    return cls.undeclared() if cls is not None else None
 
 
 def support_type_pairs(project) -> list:
@@ -501,6 +512,7 @@ PARAMETER_CHOICES: dict[str, tuple[str, ...]] = {
     "force_location": ("intersection", "centroid"),
     "failure_mode": ("shear", "ito_matsui"),
     "shaft_type": ("round", "square"),
+    "plate_bearing": ("critical_depth", "overburden"),
 }
 
 

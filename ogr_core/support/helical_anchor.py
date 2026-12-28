@@ -29,10 +29,8 @@ Where each equation comes from
   ``N_c = (N_q - 1) cot phi`` is Prandtl's, quoted in helical-pile practice
   as "the Terzaghi equation"; its limit at ``phi = 0`` is exactly
   ``2 + pi = 5.14159...``.
-* **Bearing on one plate**, ``A (1.3 c N_c + q' N_q)``, is Terzaghi (1943)
-  for a **circular** footing — ``q_u = 1.3 c N_c + gamma D N_q +
-  0.3 gamma B N_gamma`` — with the ``N_gamma`` term dropped, which is
-  standard for a thin plate at depth (Perko 2009).
+* **Bearing on one plate** is ``A (1.3 c N_c + q)``, and ``q`` is the
+  choice ``plate_bearing`` makes. See the next section.
 * **Individual bearing** sums that over the plates on the relevant side
   (Perko 2009).
 * **Cylindrical shear** is the mechanism of Mitsch and Clemence (1985) for
@@ -40,8 +38,46 @@ Where each equation comes from
   soil between the plates is mobilised as a cylinder, and the bearing of
   the plate nearest the failure surface is added to the shear on it.
 * **Shallow failure** extends that cylinder from the failure surface to the
-  farthest plate, which is the breakout mechanism at small embedment
-  (Perko 2009).
+  farthest plate. It comes from the published verification example this
+  type was checked against, and NOT from Perko (2009), to whom this text
+  used to credit it: what he describes at small embedment is a cone of soil
+  lifted to the surface (pp. 158-161). It stays because it is what takes
+  the force to zero as the cut reaches the tip.
+
+The bearing of a plate, and its critical depth
+----------------------------------------------
+There used to be one form, ``q = sigma'_v N_q``: Terzaghi (1943) for a
+**circular** footing, ``1.3 c N_c + gamma D N_q + 0.3 gamma B N_gamma``,
+without the last term, which a thin plate at depth does not need. It grows
+with depth without limit, and this text credited it to Perko (2009). He
+gives the opposite: he compares almost the same expression with 54 load
+tests, finds that it overshoots them, and replaces the overburden with the
+weight of TWO DIAMETERS of soil (pp. 112-114, eq. 4.18). Against three
+groups of uplift tests in sand the uncapped plate gives 1.9 to 2.9 times
+what was measured.
+
+``plate_bearing = "critical_depth"``, the default of a new anchor, is
+
+    q = min[ sigma'_v N_q ,  min(sigma'_v, 2 D gamma'_m) (N'_q - 1) ]
+    N'_q = N_q (1 + tan phi) [1 + pi tan phi (1 - sin phi)^2]
+
+with the shape and depth factors Perko takes from Hansen and Vesic, at
+great depth. ``D`` is the average helix diameter. Two things in it are
+decisions of this project, not of a publication:
+
+* **never more than** ``sigma'_v N_q``. ``N'_q`` is greater than ``N_q``,
+  so without that bound a plate less than some five diameters deep would
+  come out STRONGER than with no critical depth at all, 2.35 times at two
+  diameters and 35 degrees;
+* **gamma'_m**, the effective unit weight with water and layers: see
+  :func:`~ogr_core.support.bond.effective_unit_weight_above`.
+
+``plate_bearing = "overburden"`` is the old form, bit for bit, and what a
+file that says nothing of the choice means. It is the one the published
+verification numbers were produced with.
+
+At ``phi = 0`` the capped plate has no ``q``: what is left is ``6.68 s_u``.
+The old form adds ``sigma'_v`` to it.
 
 Two simplifications that belong to the formulation, not to this project
 -----------------------------------------------------------------------
@@ -52,14 +88,15 @@ published from what is assumed:
    lateral earth-pressure coefficient in sands and an adhesion factor in
    clays. Here the shear on the cylinder is the SOIL's own strength
    evaluated at the vertical effective stress, which is ``K = alpha = 1``.
-   Neither is offered as a parameter because there is no published number
-   to validate one against, and an unvalidated knob that moves the answer
-   is worse than none.
+   Neither is a parameter. For sand there is a published fit, ``K = 0.09
+   e^{0.08 phi}`` with phi in degrees (Perko 2009, eq. 4.25), and it does
+   follow the vertical tests better; but it RAISES the capacity in dense
+   sand, and no test found so far pulls an anchor across a slip surface.
 2. **At phi = 0 this is not the N_c of the anchor literature.** The bearing
    term becomes ``1.3 x 5.14 = 6.68`` times the undrained strength, where
    Mooney and others (1985) use ``N_c = 9`` for deep plates in clay. The
    form above is kept because it is the one the published verification
-   numbers were produced with.
+   numbers were produced with, and it is on the safe side.
 
 Author: Samuel Sáez López
 """
@@ -73,6 +110,7 @@ from typing import ClassVar
 from .support import (
     ForceApplication,
     ForceOrientation,
+    SupportEvaluationError,
     SupportType,
     register_support,
 )
@@ -81,6 +119,15 @@ from .support import (
 #: ``N_c = 2 + pi`` exactly. It is reached here by continuity rather than
 #: floored at the rounded 5.14 the reference uses; the two differ by 0.03 %.
 NC_AT_ZERO_FRICTION = 2.0 + math.pi
+
+#: The two values of ``HelicalAnchor.plate_bearing``: see the module
+#: docstring. ``support.PARAMETER_CHOICES`` lists the same two.
+PLATE_BEARING_CRITICAL_DEPTH = "critical_depth"
+PLATE_BEARING_OVERBURDEN = "overburden"
+
+#: Depth, in average helix diameters, past which the bearing of a plate in
+#: sand stops growing (Perko 2009, eq. 4.18).
+CRITICAL_DEPTH_DIAMETERS = 2.0
 
 
 def bearing_factors(phi_rad: float) -> tuple[float, float]:
@@ -100,15 +147,47 @@ def bearing_factors(phi_rad: float) -> tuple[float, float]:
     need a measured threshold; that cancellation is irreducible and this one
     is removable, which is the whole difference.
     """
+    t = _tan_friction(phi_rad)
+    if t <= 0.0:
+        return 1.0, NC_AT_ZERO_FRICTION
+    log_nq = _log_nq(phi_rad, t)
+    return math.exp(log_nq), math.expm1(log_nq) / t
+
+
+def _tan_friction(phi_rad: float) -> float:
+    """``tan phi``, or a refusal where a friction angle has no sense."""
     phi = float(phi_rad)
     if not math.isfinite(phi) or phi >= 0.5 * math.pi:
         raise ValueError(f"friction angle out of range: {phi_rad}")
-    t = math.tan(phi)
+    return math.tan(phi)
+
+
+def _log_nq(phi_rad: float, t: float) -> float:
+    """``ln N_q`` for ``phi > 0``, with ``t = tan phi``."""
+    h = math.tan(0.5 * float(phi_rad))
+    return math.pi * t + 2.0 * (math.log1p(h) - math.log1p(-h))
+
+
+def _log_deep_nq(phi_rad: float) -> float:
+    """``ln N'_q``; zero without friction. In logarithms for the reason
+    :func:`bearing_factors` is: what is used is ``N'_q - 1``."""
+    t = _tan_friction(phi_rad)
     if t <= 0.0:
-        return 1.0, NC_AT_ZERO_FRICTION
-    h = math.tan(0.5 * phi)
-    log_nq = math.pi * t + 2.0 * (math.log1p(h) - math.log1p(-h))
-    return math.exp(log_nq), math.expm1(log_nq) / t
+        return 0.0
+    d = math.pi * t * (1.0 - math.sin(float(phi_rad))) ** 2
+    return _log_nq(phi_rad, t) + math.log1p(t) + math.log1p(d)
+
+
+def deep_bearing_factor(phi_rad: float) -> float:
+    """``N'_q``, the bearing factor of a circular plate at great depth.
+
+    ``N_q (1 + tan phi) [1 + pi tan phi (1 - sin phi)^2]``: the ``N_q`` of
+    :func:`bearing_factors` with the shape factor of a circle and the depth
+    factor at its limit, ``2 arctan(depth / D) -> pi`` (Hansen and Vesic, in
+    Perko 2009, eqs. 4.8 to 4.13). 79.25 at 35 degrees, where ``N_q`` is
+    33.30.
+    """
+    return math.exp(_log_deep_nq(phi_rad))
 
 
 def equivalent_projected_area(
@@ -135,15 +214,40 @@ def equivalent_projected_area(
 def plate_bearing(
     area: float, c: float, phi_rad: float, sigma_v_eff: float,
 ) -> float:
-    """Bearing capacity of one helix, kN.
+    """Bearing capacity of one helix with the whole overburden, kN.
 
-    ``A (1.3 c N_c + q' N_q)`` — Terzaghi (1943) for a circular footing
-    without the self-weight term, as used for helical plates by Perko
-    (2009). ``sigma_v_eff`` is the effective vertical stress at the plate.
+    ``A (1.3 c N_c + sigma'_v N_q)`` — Terzaghi (1943) for a circular
+    footing without the self-weight term. ``sigma_v_eff`` is the effective
+    vertical stress at the plate. It has no critical depth, and in sand it
+    overshoots the load tests: :func:`plate_bearing_critical_depth`.
     """
     n_q, n_c = bearing_factors(phi_rad)
     return max(0.0, area) * (1.3 * max(0.0, c) * n_c
                              + max(0.0, sigma_v_eff) * n_q)
+
+
+def plate_bearing_critical_depth(
+    area: float, c: float, phi_rad: float, sigma_v_eff: float,
+    gamma_eff: float, helix_diameter: float,
+) -> float:
+    """Bearing capacity of one helix with a critical depth, kN.
+
+        A {1.3 c N_c + min[sigma'_v N_q,
+                           min(sigma'_v, 2 D gamma') (N'_q - 1)]}
+
+    Perko (2009, eq. 4.18) for the friction term, bounded by the one of
+    :func:`plate_bearing`, so that it is never more than that function
+    gives; the bound is a decision of this project (module docstring).
+    ``gamma_eff`` is the effective unit weight of the two diameters of soil
+    on the plate and ``helix_diameter`` the average one.
+    """
+    n_q, n_c = bearing_factors(phi_rad)
+    sigma = max(0.0, sigma_v_eff)
+    cap = (CRITICAL_DEPTH_DIAMETERS * max(0.0, float(helix_diameter))
+           * max(0.0, gamma_eff))
+    q = min(sigma * n_q,
+            min(sigma, cap) * math.expm1(_log_deep_nq(phi_rad)))
+    return max(0.0, area) * (1.3 * max(0.0, c) * n_c + q)
 
 
 def effective_spacing(
@@ -317,12 +421,20 @@ class HelicalAnchor(SupportType):
             "Distance between two plates, assumed equal for all. Design "
             "guides recommend 5 to 12 times the average helix diameter. "
             "Read only when there are two plates or more."),
+        "plate_bearing": (PLATE_BEARING_CRITICAL_DEPTH, "-",
+            "What the friction part of the bearing of each plate grows "
+            "with: critical_depth | overburden. With a critical depth it "
+            "stops growing at the weight of two helix diameters of soil, "
+            "as uplift tests in sand show. With the whole overburden it "
+            "grows with depth without limit and gives more than those "
+            "tests measured."),
     }
     PARAMETER_TABS: ClassVar[dict] = {
         "Capacities": ["tensile_capacity", "head_assembly_capacity",
                        "shear_capacity"],
         "Anchor": ["shaft_type", "shaft_width", "number_of_helices",
-                   "average_helix_diameter", "helix_spacing"],
+                   "average_helix_diameter", "helix_spacing",
+                   "plate_bearing"],
         "Geometry": ["out_of_plane_spacing"],
     }
     #: v0.1.124 — a numeric field that another numeric field switches off.
@@ -343,6 +455,8 @@ class HelicalAnchor(SupportType):
     number_of_helices: int = 3
     average_helix_diameter: float = 0.25
     helix_spacing: float = 1.5
+    # Written in a file only when it is not the overburden: see ``to_dict``.
+    plate_bearing: str = PLATE_BEARING_CRITICAL_DEPTH
     # v0.1.149 — the identity an instance names through ``type_ref``;
     # see ``SupportType`` for why the class id was not enough.
     id: str = field(default_factory=lambda: str(uuid4()), compare=False)
@@ -356,6 +470,13 @@ class HelicalAnchor(SupportType):
                 float(self.number_of_helices))))
         except (TypeError, ValueError):
             self.number_of_helices = 1
+
+    @classmethod
+    def undeclared(cls) -> "HelicalAnchor":
+        """An anchor placed with no property set of its own: the defaults,
+        and the bearing it had before there was a choice. The file that
+        holds one says nothing of it, like a set without the key."""
+        return cls(plate_bearing=PLATE_BEARING_OVERBURDEN)
 
     # ------------------------------------------------------------------
     def plate_area(self) -> float:
@@ -401,19 +522,39 @@ class HelicalAnchor(SupportType):
         ``ogr_core.materials.strength_model.local_c_phi`` (which
         ``BishopSimplified._local_c_phi`` delegates to since v0.1.345),
         taken at the vertical effective stress the formulation consumes.
-        """
-        from .bond import equivalent_c_phi_at
 
+        ``plate_bearing`` decides the friction term. A value that is neither
+        of the two is DECLARED, through the channel of D95, and not taken
+        for one of them: the two give different answers and the file does
+        not say which.
+        """
+        from .bond import effective_unit_weight_above, equivalent_c_phi_at
+
+        mode = self.plate_bearing
+        if mode not in (PLATE_BEARING_CRITICAL_DEPTH,
+                        PLATE_BEARING_OVERBURDEN):
+            raise SupportEvaluationError(
+                "", "the bearing of its plates (plate_bearing) is %r, which "
+                    "is neither %r nor %r" % (
+                        mode, PLATE_BEARING_CRITICAL_DEPTH,
+                        PLATE_BEARING_OVERBURDEN))
         project = ctx.get("project")
         if project is None:
             return 0.0
+        x, y = ctx.get("x", 0.0), ctx.get("y", 0.0)
+        depth = ctx.get("depth", 0.0)
+        u = ctx.get("pore_pressure", 0.0)
         c, tan_phi = equivalent_c_phi_at(
-            project, ctx.get("x", 0.0), ctx.get("y", 0.0), sigma_v_eff,
-            depth=ctx.get("depth", 0.0),
-            pore_pressure=ctx.get("pore_pressure", 0.0),
+            project, x, y, sigma_v_eff, depth=depth, pore_pressure=u,
             axis_angle_rad=ctx.get("axis_angle_rad", 0.0))
-        return plate_bearing(self.plate_area(), c, math.atan(tan_phi),
-                             max(0.0, sigma_v_eff))
+        area, phi = self.plate_area(), math.atan(tan_phi)
+        if mode == PLATE_BEARING_OVERBURDEN:
+            return plate_bearing(area, c, phi, max(0.0, sigma_v_eff))
+        diameter = max(0.0, float(self.average_helix_diameter))
+        gamma = effective_unit_weight_above(
+            project, x, y, CRITICAL_DEPTH_DIAMETERS * diameter, depth, u)
+        return plate_bearing_critical_depth(
+            area, c, phi, sigma_v_eff, gamma, diameter)
 
     # ------------------------------------------------------------------
     def capacity_modes(self, distance_from_head: float,
@@ -469,8 +610,13 @@ class HelicalAnchor(SupportType):
         return max(0.0, self.shear_capacity / self.out_of_plane_spacing)
 
     def to_dict(self) -> dict:
+        """The JSON form. ``plate_bearing`` is written only when it is not
+        the overburden, so an anchor that never had the choice keeps the
+        JSON it always had, and opens in a program older than it."""
         d = {"type_id": self.TYPE_ID}
         for k, v in self.__dict__.items():
+            if k == "plate_bearing" and v == PLATE_BEARING_OVERBURDEN:
+                continue
             if not k.startswith("_"):
                 d[k] = v
         extras = self._extras_dict()
@@ -480,9 +626,13 @@ class HelicalAnchor(SupportType):
 
     @classmethod
     def from_dict(cls, data: dict) -> "HelicalAnchor":
+        """From the JSON form. Without ``plate_bearing`` it is the
+        overburden, the only bearing there was, and not the default of a
+        new anchor: an old file keeps its factor of safety."""
         extras = data.get("_extras", {})
         d = {k: v for k, v in data.items()
              if k not in ("type_id", "_extras") and not k.startswith("_")}
+        d.setdefault("plate_bearing", PLATE_BEARING_OVERBURDEN)
         inst = cls(**d)
         if extras:
             inst._apply_extras(extras)

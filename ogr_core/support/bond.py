@@ -338,6 +338,51 @@ def sigma_v_effective_at(
     return max(0.0, sigma_v - u), u, depth
 
 
+def effective_unit_weight_above(
+    project: "Project", x: float, y: float, height: float,
+    depth: float, pore_pressure: float,
+) -> float:
+    """Mean effective unit weight of the ``height`` metres of soil resting
+    on (x, y), in kN/m³ — of the soil there is, where the ground is closer.
+
+    What a bearing term written as «so many diameters of soil» multiplies:
+    Perko (2009, eq. 4.18) gives it as the unit weight of the soil and says
+    nothing of water or layers, so what follows is this project's reading:
+
+        gamma'_m = [W - min(h * gamma_w, u)] / h,    h = min(height, depth)
+
+    ``W`` is the weight of those ``h`` metres band by band — the same
+    ``_column_weight`` as :func:`sigma_v_effective_at` — and ``u`` the pore
+    pressure at the point, without its suction. Under still water that is
+    the buoyant unit weight, whatever stands above the ground. Any other
+    pore pressure takes away at most the water those metres can hold.
+
+    It is NOT the difference of sigma'_v between the two ends of the
+    ``h`` metres. With water in the lower layer only, u jumps at the
+    contact and that difference comes out negative, for a soil that rests
+    on the plate all the same.
+
+    ``depth`` and ``pore_pressure`` are the ones
+    :func:`sigma_v_effective_at` gave for the same point.
+    """
+    from ..loads.overburden import _column_weight
+
+    h = min(float(height), float(depth))
+    if h <= 0.0:
+        return 0.0
+    weight = _column_weight(project, x, y, y + h, 1.0)[0]
+    # The factor a design standard puts on the soil above an anchor, as in
+    # ``sigma_v_effective_at``: the two terms compete in one minimum.
+    actions = getattr(project, "action_factors", None)
+    if actions is not None:
+        xi = actions.anchor_factor()
+        if xi != 1.0:
+            weight *= xi
+    gamma_w = project.settings.groundwater.pore_fluid_unit_weight
+    uplift = min(h * gamma_w, max(0.0, float(pore_pressure)))
+    return max(0.0, weight - uplift) / h
+
+
 def build_bond_profile(
     project: "Project",
     support: "SupportInstance",
