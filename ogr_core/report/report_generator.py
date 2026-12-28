@@ -185,6 +185,7 @@ def generate_report(
     title: Optional[str] = None,
     factor_report=None,
     figures=None,
+    extra_figures=None,
     translate=None,
     method_name=None,
     standard_name=None,
@@ -214,6 +215,11 @@ def generate_report(
         the global minimums with the caption the report writes for it. The core draws nothing itself: the
         figures need the engine's reading of a search, which it cannot
         import.
+    extra_figures : list of (caption, png bytes), optional
+        v0.2.37 (D530 of OGR Slip2D) -- views the user prepared, in a section
+        of their own («Interpretation Views») after the figures of the
+        methods, in the order given. The caption is printed as it comes,
+        already in the reader's language; an empty one prints none.
     translate : callable, optional
         v0.1.355 (D335) -- the report in the reader's language: every fixed
         text of the report, and every message with a code (the design
@@ -650,6 +656,12 @@ def generate_report(
                                        factor_report=factor_report,
                                        project=project))
 
+    # ---- 5c. The views the user prepared --------------------------
+    if extra_figures:
+        section(T("Interpretation Views"))
+        story.extend(_extra_figure_flowables(
+            extra_figures, width, doc.height - 2 * _FRAME_PADDING, h_method))
+
     # ---- 6. Valid / Invalid Surfaces ------------------------------
     section(T("Valid / Invalid Surfaces"))
     # v0.1.187 (D160) — "Attempted" beside the population. Total is the
@@ -822,6 +834,43 @@ def _figure_flowables(figures, results, fs_short, width, caption_style,
             Paragraph(caption, caption_style),
             Image(io.BytesIO(png), width=width, height=width * h / max(w, 1)),
         ]))
+    return out
+
+
+#: What a section's heading and its rule take over the first figure, in pt.
+_HEADING_ROOM = 40
+
+
+def _extra_figure_flowables(figures, width, height, caption_style):
+    """One figure per ``(caption, png)`` at the page's width, each under its
+    caption. A tall one is made smaller, in proportion, until it fits a frame
+    of ``height`` together with its caption and the section's heading:
+    reportlab raises ``LayoutError`` with an image taller than its frame. A
+    caption longer than half a page runs over it instead, and leaves the
+    figure the other half.
+
+    They come loose and not in a ``KeepTogether`` each: the caption's style
+    keeps with what follows, as the section's heading and rule do, and the
+    document gathers the run in one block. A ``KeepTogether`` INSIDE that
+    block asks for an endless height (``KeepTogether.wrap``), so the block
+    never fits and the heading stays alone on the page before."""
+    import io
+
+    from reportlab.lib.utils import ImageReader
+    from reportlab.platypus import Image
+    out = []
+    for caption, png in figures:
+        room = height - _HEADING_ROOM
+        text = _written(caption)
+        if text:
+            par = Paragraph(escape(text), caption_style)
+            room -= (par.wrap(width, height)[1] + caption_style.spaceBefore
+                     + caption_style.spaceAfter)
+            out.append(par)
+        w, h = ImageReader(io.BytesIO(png)).getSize()
+        scale = min(width / max(w, 1), max(room, height / 2) / max(h, 1))
+        out.append(Image(io.BytesIO(png), width=w * scale,
+                         height=h * scale))
     return out
 
 
