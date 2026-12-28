@@ -46,6 +46,10 @@ class AnnotationKind(Enum):
     DIMENSION_Y = "dimension_y"
     AXES = "axes"
     IMAGE = "image"
+    #: One point, the tip of the symbol (v0.2.37, D530 of OGR Slip2D). It
+    #: marks a level on the drawing and is not a water table: like the rest
+    #: of the layer, the analysis never reads it.
+    WATER_LEVEL = "water_level"
 
 
 # Shapes that close by definition, whatever the user's points say.
