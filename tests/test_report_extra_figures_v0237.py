@@ -15,9 +15,10 @@ Invariants:
 """
 from __future__ import annotations
 
-import io
 import os
+import struct
 import tempfile
+import zlib
 
 TITLE = "Interpretation Views"
 SECTIONS = ["Project Summary", "General Settings", "Analysis Options",
@@ -27,10 +28,14 @@ SECTIONS = ["Project Summary", "General Settings", "Analysis Options",
 
 
 def _png(w, h) -> bytes:
-    from PIL import Image
-    out = io.BytesIO()
-    Image.new("RGB", (w, h), "white").save(out, "PNG")
-    return out.getvalue()
+    """A white picture of ``w`` by ``h`` pixels, one byte of grey each."""
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data)))
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress((b"\0" + b"\xff" * w) * h))
+            + chunk(b"IEND", b""))
 
 
 def _laid_out(**kw) -> list:
