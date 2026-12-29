@@ -69,34 +69,40 @@ tres consecuencias que conviene saber:
 
 ## 3. Pruebas
 
-En Windows, el 2026-12-29, contra `5dc1daf` (`0.2.38.dev0`), que lleva todo el código de este cambio. Las
-suites, enteras; antes de etiquetar hay que repetirlas contra el núcleo que se etiquete (regla 8).
+En Windows, el 2026-12-29, con las suites enteras (regla 8). Los programas midieron `main` en `f39cdc1`
+(`0.2.38.dev0`). Lo que se etiqueta tiene el mismo código: después de `f39cdc1` solo cambian el número de
+versión, en `pyproject.toml` y `ogr_core/__init__.py`, y este changelog. Hacía falta medir con el número de
+desarrollo porque el runner de un programa rechaza una versión publicada que no sea la que fija.
 
 | Qué | Resultado |
 |---|---|
-| Este repositorio, `--jobs 4` | 1651 de 1651, código 0, sin fugas |
-| OGR Slip2D `458edab1` (fija `v0.2.37`), `--jobs 4 --dev-core` | 8604 casos: 8588 pasan, 13 fallos, 3 saltados, ninguna fuga |
-| OGR FEM2D `8dc7871` (0.0.182, fija `v0.2.36`), `--jobs 8 --dev-core` | 2970 casos en dos corridas: queda 1 fallo, de reloj |
+| Este repositorio, con el número 0.2.38 (`08327bf`) | 1651 de 1651, código 0, sin fugas |
+| OGR Slip2D `b5e44d1e` (su adopción, fija `v0.2.37`), `--jobs 4 --dev-core` | 8637 casos: 8633 pasan, 0 fallos, 4 saltados, sin fugas, código 0 |
+| OGR FEM2D `6854364` (0.0.183, fija `v0.2.36`), `--jobs 4 --dev-core` | 2970 casos: 2969 pasan, 1 fallo, de reloj, sin fugas, código 1 |
 
-**OGR Slip2D.** Doce de los trece son los que esperan a que adopte la opción (apartado 2):
+**OGR Slip2D.** Con su adopción pasan los doce tests que fallaban por esta versión: ocho de
+`test_helical_anchor_v1124.py`, por el valor por omisión, y cuatro que piden que el editor ofrezca la opción,
+con su nombre y su español. Hasta que esa adopción esté publicada, esos doce salen en rojo en la CI de este
+repositorio, que corre el `main` publicado de Slip2D.
 
-- ocho de `test_helical_anchor_v1124.py`, por el valor por omisión;
-- `test_the_core_checks_the_tokens_the_editor_offers`, porque el editor no ofrece la opción;
-- `test_every_type_its_rows_help_and_tabs`, `test_every_parameter_its_row_its_key_and_its_help` y
-  `test_the_row_label_and_the_key_say_the_same`, porque le faltan el nombre y el español.
+De los cuatro saltados, dos piden el banco de validación, que no estaba junto a la copia medida. El del
+problema 111 se corrió aparte y pasa: el archivo no trae la opción, y los diez métodos dan el mismo factor bit
+a bit que con la v0.2.37. Eso prueba que lo guardado no se mueve; no es una validación, porque el banco no
+reproduce el factor publicado de ese problema. Los otros dos son de otro sistema y de otra versión de Python.
 
-El otro, `test_every_action_is_mapped_or_ui_only`, contaba 121 acciones y hay 122, con este núcleo y con
-la v0.2.37. Slip2D lo corrigió en `0f57b2c8`, y con ese commit pasa contra este núcleo.
+**OGR FEM2D.** El fallo es `test_case_005` de `test_gui_interpret_v0015.py`, que pide el primer dibujo en 1.0 s:
+1.02 s esta vez. En este PC tarda más con cualquier núcleo: solo, de 1.13 a 1.21 s con la v0.2.36 y de 1.18 a
+1.23 s con este código. Es para la sesión de FEM2D.
 
-En la CI, que corre el Slip2D publicado (`22f0bc1`, fija `v0.2.36`), salen además los cuatro que ya anuncia
-el changelog de la v0.2.37. Salen igual en `main` sin este cambio.
+Es la segunda corrida. La primera coincidió con la suite de OGR Slip2D y el equipo se quedó sin memoria: murió
+un tramo con 75 de sus 81 archivos sin terminar, y otros tests fallaron por memoria. En ella falló además
+`test_the_default_grace_stops_between_stages`, que cancela un cálculo y espera que pare en 8 s; suelto pasa tres
+de tres veces con cada núcleo, y en la segunda corrida también. Cada proceso de FEM2D llega a pedir más de 4 GB.
 
-**OGR FEM2D.** La corrida entera coincidió con otra suite de FEM2D y el equipo se quedó sin memoria: un
-bloque murió con 14 archivos sin terminar, y fallaron por ello `test_the_blast_in_a_spherical_cavity` y
-`test_cancel_stops_it_and_the_window_goes_on`. Esos 16 archivos, repetidos después sin otra suite de FEM2D
-a la vez, pasan enteros: 75 de 75. Queda `test_case_005` de `test_gui_interpret_v0015.py`, que pide el
-primer dibujo en 1.0 s y en este PC tarda más con cualquier núcleo: solo, tres veces con cada uno, de 1.18
-a 1.23 s con este y de 1.13 a 1.21 s con la v0.2.36. Es para la sesión de FEM2D.
+**La CI.** Con este código pasan, en Linux, la suite de este repositorio con Python 3.11, 3.12 y 3.13 y la de
+OGR FEM2D entera, y los conjuntos de procesos en Windows y en macOS (la corrida de la PR 129 sobre `2f4fa2c`).
+En las corridas de `main` de las PR 129, 131 y 132 el trabajo de macOS sale cancelado: GitHub no le asignó
+máquina en quince minutos.
 
 **La fórmula de antes.** Con `overburden`, las capacidades son idénticas bit a bit a las de la v0.2.36 en 96
 anclas, con agua, capas y cohesión.
