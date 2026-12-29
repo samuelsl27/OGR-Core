@@ -12,7 +12,8 @@ slope-stability analysis report:
     4. Material Properties
     5. Global Minimums (one block per analysis method)
     6. Valid / Invalid Surfaces (per method)
-    7. Slice Data (global-minimum query, per method)
+    7. Slice Data (global-minimum query, per method; then the surfaces the
+       caller chose, if any)
     8. List of Coordinates (external + material boundaries)
 
 The report is generated from a :class:`Project` and the dict of
@@ -186,6 +187,7 @@ def generate_report(
     factor_report=None,
     figures=None,
     extra_figures=None,
+    surfaces=None,
     translate=None,
     method_name=None,
     standard_name=None,
@@ -220,6 +222,15 @@ def generate_report(
         of their own («Interpretation Views») after the figures of the
         methods, in the order given. The caption is printed as it comes,
         already in the reader's language; an empty one prints none.
+    surfaces : list of (caption, evaluation), optional
+        v0.2.39 (D533 of OGR Slip2D) -- surfaces whose slices the report
+        prints besides each method's global minimum, in a section of their
+        own («Slice Data of Chosen Surfaces») after it, in the order given
+        and with the same tables. ``evaluation`` is the surface's
+        ``LEMResult``; one with no slices prints a line that says so. The
+        caption is printed as it comes, as in ``extra_figures``: the core
+        does not know what a surface is called, nor which number it is
+        reported by.
     translate : callable, optional
         v0.1.355 (D335) -- the report in the reader's language: every fixed
         text of the report, and every message with a code (the design
@@ -688,6 +699,21 @@ def generate_report(
     story.append(t)
 
     # ---- 7. Slice Data --------------------------------------------
+    def slice_tables(evaluation, name):
+        """The slices of one evaluation and, for Sarma's method, the faces
+        of its wedges: the same for a global minimum and a chosen surface.
+        ``name`` goes into a heading, so it comes escaped."""
+        story.append(_slice_table(evaluation, project, T))
+        story.append(Spacer(1, 8))
+        # v0.1.468 (D357) -- the faces of Sarma's wedges, with the forces the
+        # method solved on them (``result_rows.face_rows``)
+        faces = _face_table(evaluation, project, T)
+        if faces is not None:
+            table_heading(" — ".join(
+                t for t in (T("Faces of the Wedges"), name) if t))
+            story.append(faces)
+            story.append(Spacer(1, 8))
+
     story.append(PageBreak())
     section(T("Slice Data (Global Minimum Query)"))
     sliced = 0
@@ -702,15 +728,23 @@ def generate_report(
                 res, factor_report, fs_short, project, T),
             first=(sliced == 0))
         sliced += 1
-        story.append(_slice_table(res.critical, project, T))
-        story.append(Spacer(1, 8))
-        # v0.1.468 (D357) -- the faces of Sarma's wedges, with the forces the
-        # method solved on them (``result_rows.face_rows``)
-        faces = _face_table(res.critical, project, T)
-        if faces is not None:
-            table_heading(T("Faces of the Wedges") + " — " + name_of(mid))
-            story.append(faces)
-            story.append(Spacer(1, 8))
+        slice_tables(res.critical, name_of(mid))
+
+    # ---- 7b. The surfaces the caller chose ------------------------
+    if surfaces:
+        story.append(CondPageBreak(table_room + 15 * mm))
+        section(T("Slice Data of Chosen Surfaces"))
+        for k, (caption, evaluation) in enumerate(surfaces):
+            text = escape(_written(caption))
+            if text:
+                table_heading(text, first=(k == 0))
+            if getattr(getattr(evaluation, "slices", None), "slices", None):
+                slice_tables(evaluation, text)
+            else:
+                story.append(Paragraph(
+                    T("This surface could not be divided into slices."),
+                    body))
+                story.append(Spacer(1, 8))
 
     # ---- 8. List of Coordinates -----------------------------------
     story.append(PageBreak())
