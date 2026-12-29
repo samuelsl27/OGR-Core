@@ -23,6 +23,20 @@ de OGR Slip2D). Ningún cálculo cambia.
 - **El exceso de presión leía la carga repartida en el centro de la dovela** (D538 de OGR Slip2D). Una carga que
   acaba dentro de la dovela contaba entera o no contaba, mientras que el peso de la dovela lleva desde la v0.1.565 de
   Slip2D la carga integrada: con B̄ = 1, la carga movía σ′v en esa dovela. Slip2D lo corregía por su lado.
+- **El guardián de nombres comerciales no veía todo el repositorio** (D535 de OGR Slip2D): solo leía los `.py`, y su
+  patrón no conocía las extensiones de los archivos de la referencia, las carpetas del banco ni otros programas.
+  El de Slip2D, puesto aquí, encontró 12 líneas en dos changelogs, dos tests y `project/settings.py`; esta última
+  no estaba en el pedido.
+- **Había frases copiadas de la documentación de la referencia** (D575 de OGR Slip2D), que el `AGENTS.md` prohíbe: 50
+  coincidencias de nueve palabras o más en 19 archivos, contando títulos de artículos.
+- **`ground_surface` toma como terreno un costado del modelo que no sea exactamente vertical** (D491 de OGR Slip2D).
+  Decisión de la propietaria (2026-12-29): se deja así y se documenta. Lo medido, con Slip2D `1bebcc38`:
+  - De 561 modelos del banco, 10 tienen un costado así: los problemas 34, 38 y 105 del manual 02 y el 3 del de
+    Sarma, con un desvío dx/dy de 0,0003 a 0,019. Ningún otro modelo tiene uno entre 0,019 y 0,2.
+  - Se quitaron del perfil con un umbral de 0,02 en ocho de los diez, con uno o dos métodos por modelo. El factor
+    solo cambia en el 105, con Bishop: 0,98975 → 0,98769 y 0,99223 → 1,01501. La superficie de 0,99223 no toca
+    ningún costado, así que el cambio parece del camino de la búsqueda y no del terreno.
+  - En contra de cambiarlo: un muro casi vertical en el borde del modelo dejaría de ser terreno.
 
 ## 1. Qué cambia
 
@@ -46,6 +60,12 @@ de OGR Slip2D). Ningún cálculo cambia.
   lee con `False`.
 - `tests/test_critical_includes_inadmissible_v0239.py`: 5 casos. `test_p11d_settings_v0232.py` pedía que sus tres
   campos fueran los últimos; ahora pide que sigan en su sitio, porque este va detrás.
+- **`tests/test_no_vendor_names_v10.py` lee todos los archivos de texto que git conoce, con su ruta**, con el patrón de
+  OGR Slip2D y sin ninguna excepción. Las 12 líneas dicen ahora lo mismo sin el nombre.
+- **Las frases copiadas, escritas con palabras propias**, en 13 archivos. Quedan la bibliografía, tres listas de
+  nombres o números y dos textos de `PARAMETERS` que ve el usuario (`cohesion_change` de `builtin_models.py` y
+  `tensile_capacity` de `helical_anchor.py`): los programas buscan su traducción por la frase inglesa.
+- `ground_surface` dice en su docstring que los costados del modelo se dibujan verticales.
 - `tests/test_api_jobs_v029.py`: `_number_in` espera al número y no al archivo. Escribirlo aparte y renombrarlo
   no servía: en Windows, abrir el archivo justo durante el cambio de nombre da `PermissionError`.
 - `tests/test_api_job_progress_v029.py`: ese test espera al proceso sin leer su avance.
@@ -83,5 +103,8 @@ de OGR Slip2D). Ningún cálculo cambia.
 - **La media de la carga repartida, contra la corrección que hace hoy Slip2D** (`_excess_over_top`, `1bebcc38`), en
   18 000 dovelas con cargas al azar: 5275 tienen un borde de carga dentro y la diferencia mayor es de
   1,6·10⁻¹² kPa. En las demás, el número es el de antes bit a bit, y sin `interval`, en todas.
-- **La suite entera** con este cambio, `--jobs 8` (Windows): 1660 de 1660, código 0, sin fugas. Las de los dos
+- **Los cambios de texto no mueven código**: el `ast` de los 15 `.py` tocados, sin sus docstrings, es el de antes; el
+  guardián es el único que cambia. El nuevo, puesto sobre el árbol de antes, encuentra las 12 líneas; sobre el de
+  ahora, ninguna.
+- **La suite entera** con todos los cambios, `--jobs 8` (Windows): 1675 de 1675, código 0, sin fugas. Las de los dos
   programas se corren antes de etiquetar.

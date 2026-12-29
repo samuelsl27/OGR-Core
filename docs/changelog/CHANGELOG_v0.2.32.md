@@ -14,13 +14,13 @@ como antes y un archivo de antes se abre igual.
 ## 0. Lo que se encontró
 
 - **El test de D543 no puede usar la tabla 12.2 del manual.** La tabla pone los puntos 16 y 21 de
-  la malla del problema 12 en x = 26; el `.slim` de la referencia, con el que se calcularon los
-  resultados de su `.s01`, los pone en x = 26,5. Con la malla del `.slim` y el freático cada
+  la malla del problema 12 en x = 26; el archivo del modelo de la referencia, con el que se calcularon
+  sus resultados, los pone en x = 26,5. Con la malla de ese archivo y el freático cada
   ancho/100 (0,40 m), la presión en los puntos medios de las bases del mínimo de Bishop reproduce la
   de la referencia a **0,084 kPa** como máximo (0,038 rms); con la de la tabla, a 0,18 (0,093 rms),
-  que no cumple el 0,1 kPa del pedido. El test usa la del `.slim` y otro test deja escrita la
+  que no cumple el 0,1 kPa del pedido. El test usa la del archivo y otro test deja escrita la
   diferencia. Para Slip2D: su `construir_modelo.py` del problema 12 usa la tabla del manual y el
-  conversor del banco, la del `.slim`.
+  conversor del banco, la del archivo del modelo.
 - **Sin el freático, la misma comparación da 24 kPa de error máximo (5,1 rms)**: lo que medía el
   banco de Slip2D (23,9). Justo debajo del freático la malla sola da entre 20 y 28 kPa en el
   problema 12, donde con el freático como dato la presión tiende a 0.
@@ -164,7 +164,7 @@ como antes y un archivo de antes se abre igual.
 
 `tests/test_grid_water_table_v0232.py`, 28 tests:
 
-- **el problema 12 contra el `.s01` de la referencia** (regla 1): con el freático como dato, la
+- **el problema 12 contra el archivo de resultados de la referencia** (regla 1): con el freático como dato, la
   presión de las 30 dovelas del mínimo de Bishop a menos de 0,1 kPa (0,084) y 0,05 rms; sin él, más
   de 20 kPa (23,96) y 4 rms; lo mismo por `pore_pressure_at` del proyecto que por la regla
   explícita, bit a bit; con la tabla 12.2 del manual, más de 0,15 kPa;

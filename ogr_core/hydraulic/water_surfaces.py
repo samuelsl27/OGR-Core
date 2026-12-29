@@ -185,13 +185,10 @@ def water_surface_defined_at(project, material, x: float) -> bool:
 
     v0.1.96. ``interp_y_on_polyline`` answers None outside the x-range of a
     polyline, and ``pore_pressure_at`` turned that into ``u = 0`` — a DRY
-    slope, silently, on the unsafe side. The reference does the opposite and
-    says so twice in its documentation, under both Add Water Table and Add
-    Piezometric Surface:
-
-        "the analysis will not be able to calculate the pore pressure for
-        slip surfaces where the [surface] is not defined, and a safety
-        factor will NOT BE CALCULATED"
+    slope, silently, on the unsafe side. The reference does the opposite,
+    and documents it for water tables and for piezometric surfaces alike: a
+    slip surface that leaves the stretch the water surface covers has no
+    pore pressure to compute with, and gets no factor of safety.
 
     So the two answers have to be told apart: "u = 0 because the water is
     below this point" is a result, and "there is no water surface over this

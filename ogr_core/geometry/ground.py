@@ -399,6 +399,15 @@ def ground_surface(external) -> Polyline:
 
     Returns an open polyline. An external boundary with fewer than three
     vertices has no interior and yields its own vertices sorted by x.
+
+    **Draw the two sides of the model exactly vertical.** A side with any
+    lean spans an interval of x of its own, so it IS the top of the boundary
+    there and comes out as ground: a slip surface may then daylight on it.
+    Kept on purpose (v0.2.39, D491 of OGR Slip2D, the owner's decision): no
+    slope tells a side drawn slightly off from a steep face at the edge of
+    the model. Ten models of its bank have such sides; leaving them out of
+    eight moved the factors of one problem alone (``CHANGELOG_v0.2.39.md``,
+    section 0).
     """
     vertices = _as_vertices(external)
     if len(vertices) < 3:

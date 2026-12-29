@@ -572,8 +572,7 @@ class EndAnchored(SupportType):
 
     The reference documents a CONSTANT load on the sliding mass,
     whatever the point at which the slip surface crosses the support:
-    PER UNIT WIDTH OF SLOPE it is the anchor capacity divided by the
-    out-of-plane spacing.
+    ``anchor_capacity / out_of_plane_spacing`` PER UNIT WIDTH OF SLOPE.
     """
     TYPE_ID: ClassVar[str] = "end_anchored"
     DISPLAY_NAME: ClassVar[str] = "End Anchored"
@@ -957,9 +956,8 @@ class SoilNail(SupportType):
     )
     # v0.1.113 — both corrected. The reference's own page for this
     # support type states that the applied force is ALWAYS parallel to
-    # the nail, and that the default force application is Passive
-    # "since there is normally no initial loading or tensioning of a
-    # soil nail". This project had BISECTOR + ACTIVE, which is what the
+    # the nail, and that the default force application is Passive: a nail
+    # is not prestressed, so it pulls only once the soil moves. This project had BISECTOR + ACTIVE, which is what the
     # user got out of the box. It is an interface convention, not a
     # published formula, so it is cited as such and not attributed to an
     # author. Confirmed independently by the verification problems that
@@ -1061,8 +1059,8 @@ class PileMicropile(SupportType):
     for a pile at all — only transverse shear through the section.
 
     **Shear** (the original mode, and still the default). The pile applies
-    a CONSTANT force wherever the slip surface crosses it, equal to the
-    pile shear strength divided by the out-of-plane spacing. That strength
+    a CONSTANT force wherever the slip surface crosses it: its shear
+    strength over the spacing between piles. That strength
     is the force the section can resist transversely, computed outside this
     program from the bending or shear capacity of the structural member.
 
@@ -1200,9 +1198,9 @@ class PileMicropile(SupportType):
         there is pore pressure on the pile. Feeding it the total stress
         instead would over-predict the pile force, the unsafe direction.
 
-        **Which c and phi.** The reference itself says "the soil cohesion
-        and friction angle (or equivalent values)": the equation is
-        Mohr-Coulomb and a material need not be. The equivalent pair comes
+        **Which c and phi.** The equation is Mohr-Coulomb and a material
+        need not be, and the reference too admits an equivalent pair for
+        one that is not. The equivalent pair comes
         from the same linearisation the nine methods use — see
         :func:`ogr_core.support.bond.equivalent_c_phi_at`.
         """

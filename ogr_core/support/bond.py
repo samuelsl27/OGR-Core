@@ -609,8 +609,8 @@ class _PointAsSlice:
     """The handful of attributes ``_local_c_phi`` reads off a slice.
 
     v0.1.123 — an Ito-Matsui pile needs the soil's cohesion and friction
-    angle at a point along its shaft, and the reference itself says "the
-    soil cohesion and friction angle (or equivalent values)". This program
+    angle at a point along its shaft, and for a soil that has none the
+    reference accepts an equivalent pair. This program
     has exactly ONE linearisation of a strength envelope,
     ``ogr_core.materials.strength_model.local_c_phi`` (the body of
     ``BishopSimplified._local_c_phi`` until v0.1.345, which delegates to it

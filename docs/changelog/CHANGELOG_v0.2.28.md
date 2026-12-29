@@ -16,7 +16,7 @@ vertical, por defecto y sin opción, y aprobó el plan.
   módulo decía que leer en la vertical «would give the wrong dip everywhere the fold is steep».
   Slip2D evaluó el problema 105 del manual de verificación de la referencia (los dos originales,
   MMO y UMO). Lo hizo sobre la superficie crítica que da la propia referencia, con la puerta del
-  validador de su banco. La sonda es `Ejemplos/RS2_Verification Manuals/_auditoria/P11b/d488_lecturas.py`.
+  validador de su banco. La sonda es `_auditoria/P11b/d488_lecturas.py`.
 
   | 105 | Lectura | Bishop | Janbu | Spencer | GLE |
   |---|---|---|---|---|---|
@@ -30,9 +30,8 @@ vertical, por defecto y sin opción, y aprobó el plan.
   Spencer no se acerca con ninguna lectura. Es otra ficha de Slip2D (D489) y queda fuera de esta
   versión.
 - **Las juntas del Generalized Anisotropic no cambian**, porque para ellas la ayuda de la
-  referencia da la regla: «The point on the anisotropic surface that is closest to the given slice
-  base is found, and the angle of the anisotropic surface at that point is taken as the angle of
-  anisotropy». Ninguna medida dice otra cosa.
+  referencia da la regla: busca el punto de la superficie más próximo a la base de la dovela y toma
+  la inclinación que la superficie tiene en él. Ninguna medida dice otra cosa.
 - **Ningún test de Slip2D distingue las dos reglas.** El pedido esperaba que cayeran
   `test_anisotropic_surface_v1126`, `test_snowden_bedding_v1218`, `test_support_bedding_v1231` y
   quizá `test_base_on_contact_v1462`. La suite entera de Slip2D contra este núcleo no tiene ningún

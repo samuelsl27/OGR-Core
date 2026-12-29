@@ -123,10 +123,9 @@ def value_type_for_method(method) -> Optional[GridValueType]:
     for a method that does not read the grid.
 
     v0.1.202 — the METHOD is where the type lives, as in the reference:
-    "Set the desired Water Pressure Grid type in the Project Settings
-    dialog. Each point is defined by x and y coordinates, and a value,
-    corresponding to the Water Pressure Grid type (total head, pressure
-    head, or pore pressure) selected in Project Settings." Until this
+    what the third number of a point means (a total head, a pressure head
+    or a pore pressure) is chosen once for the project, with the
+    groundwater method, and not grid by grid. Until this
     version the grid carried its own ``value_type``, which did the
     converting, and the method's kind was read by nobody (rule 7).
     """
