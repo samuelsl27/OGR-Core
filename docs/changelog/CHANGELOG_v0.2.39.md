@@ -40,6 +40,12 @@ de OGR Slip2D). Ningún cálculo cambia.
   carga repartida que crea exceso aporta la media de su presión vertical sobre ese intervalo, con su factor. La
   media es exacta, porque la carga es lineal. Sin `interval`, el número de antes.
 - `tests/test_excess_load_mean_v0239.py`: 9 casos.
+- **`AdvancedSettings.critical_includes_inadmissible`**, `False` por defecto (D492 de OGR Slip2D): si la superficie
+  crítica que se publica es la más baja de las admisibles, como hasta ahora, o la de todas las válidas. **El núcleo
+  solo lo guarda; no lo aplica.** Se escribe en el archivo solo cuando está activado, y un `.ogr` sin la clave se
+  lee con `False`.
+- `tests/test_critical_includes_inadmissible_v0239.py`: 5 casos. `test_p11d_settings_v0232.py` pedía que sus tres
+  campos fueran los últimos; ahora pide que sigan en su sitio, porque este va detrás.
 - `tests/test_api_jobs_v029.py`: `_number_in` espera al número y no al archivo. Escribirlo aparte y renombrarlo
   no servía: en Windows, abrir el archivo justo durante el cambio de nombre da `PermissionError`.
 - `tests/test_api_job_progress_v029.py`: ese test espera al proceso sin leer su avance.
@@ -55,6 +61,9 @@ de OGR Slip2D). Ningún cálculo cambia.
 - **OGR Slip2D**: pasar a `excess_at` el intervalo de la dovela (sus dos bordes, no el centro y el ancho) cuando
   `LOAD_BY_STRETCHES` está activo, y quitar `_excess_over_top`. **Las dos cosas en el mismo commit**: juntas
   contarían la corrección dos veces.
+- **OGR Slip2D**: leer `critical_includes_inadmissible` en `SearchResult.critical`, con el test que demuestre que
+  mueve el número (regla 7), y su control en la ventana. **En el mismo commit que suba la fijación**: su API ofrece
+  los ajustes del núcleo por su nombre, así que un agente podría activarlo antes de que hiciera nada.
 - **OGR FEM2D**: nada.
 
 | Dónde | Valor | Inglés |
