@@ -40,6 +40,10 @@ TICK_PX = 6.0
 ARC_PX = 22.0
 CROSS_PX = 8.0
 WATER_LEVEL_PX = 12.0
+#: From the point of a label placed ``"above_right"`` to the text's bottom
+#: left corner, y up: clear of the water level's triangle, half of which
+#: stands to the right of its tip, and of the line the tip is on.
+ABOVE_RIGHT_PX = (WATER_LEVEL_PX / 2 + 4.0, 2.0)
 
 
 @dataclass(frozen=True)
@@ -72,7 +76,9 @@ class Label:
     """Text at a model point. ``place`` says where it goes from the point:
     ``"at"`` (its top-left corner there), ``"above"`` (centred over it),
     ``"below"`` (centred under it, clear of a tick), ``"left"`` (to its left,
-    centred in height) or ``"beside"`` (to its right, centred in height)."""
+    centred in height), ``"beside"`` (to its right, centred in height) or
+    ``"above_right"`` (its bottom-left corner ``ABOVE_RIGHT_PX`` away: to
+    the right of a water level symbol and wholly over its line)."""
     text: str
     at: tuple
     place: str = "at"
@@ -285,11 +291,13 @@ def _axes(a: Annotation) -> list:
 
 
 def _water_level(a: Annotation) -> list:
-    """The symbol with its tip at the point, and the text beside it."""
+    """The symbol with its tip at the point, and the text to its right, over
+    the water line. v0.2.39 (D530 of OGR Slip2D): placed ``"beside"``, the
+    text was centred on the tip, and the line struck it through."""
     at = tuple(a.points[0])
     out = [Mark("water_level", at)]
     if a.text:
-        out.append(Label(a.text, at, "beside"))
+        out.append(Label(a.text, at, "above_right"))
     return out
 
 

@@ -217,11 +217,13 @@ class AnnotationWriter:
         from ezdxf.enums import TextEntityAlignment as T
         gap = d.TICK_PX * self.mpp
         x, y = lab.at
+        right, up = (v * self.mpp for v in d.ABOVE_RIGHT_PX)
         place = {"at": (T.TOP_LEFT, (x, y)),
                  "above": (T.BOTTOM_CENTER, (x, y)),
                  "below": (T.TOP_CENTER, (x, y - gap)),
                  "left": (T.MIDDLE_RIGHT, (x - gap, y)),
-                 "beside": (T.MIDDLE_LEFT, (x + gap, y))}
+                 "beside": (T.MIDDLE_LEFT, (x + gap, y)),
+                 "above_right": (T.BOTTOM_LEFT, (x + right, y + up))}
         align, at = place.get(lab.place, place["at"])
         attribs = self._attribs(a)
         attribs["height"] = self._len(self.text_height(a))
