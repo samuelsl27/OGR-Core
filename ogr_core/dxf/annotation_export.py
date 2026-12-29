@@ -20,6 +20,7 @@ same geometry the canvas draws, as the entity a CAD program has for it:
   as any dimension drawn in that file would. The decimals keep the
   millimetre;
 * the axes: their two lines, the ticks and the coordinates as ``TEXT``;
+* a water level: its symbol in three ``LWPOLYLINE`` and its ``TEXT``;
 * an image: an ``IMAGE`` linked to its file, written before the model so it
   lies under it. One whose file is missing, or whose size cannot be read,
   is the frame the canvas draws for it, and the report says so.
@@ -200,6 +201,12 @@ class AnnotationWriter:
             self.msp.add_line(self._p((x, y - h)), self._p((x, y + h)),
                               dxfattribs=attribs)
             self._count(2)
+        elif m.kind == "water_level":
+            for pts, closed in d.water_level_strokes():
+                self.msp.add_lwpolyline(
+                    [self._p((x + px * self.mpp, y + py * self.mpp))
+                     for px, py in pts], close=closed, dxfattribs=attribs)
+                self._count()
 
     def text_height(self, a) -> float:
         """A text's height in model metres: its points as pixels at 96 dpi

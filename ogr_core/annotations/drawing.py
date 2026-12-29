@@ -39,6 +39,7 @@ ARROW_PX = 10.0
 TICK_PX = 6.0
 ARC_PX = 22.0
 CROSS_PX = 8.0
+WATER_LEVEL_PX = 12.0
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,8 @@ class Mark:
     """A symbol with a size on SCREEN at a model point: ``"arrow"`` (its tip
     at ``at``, pointing along ``angle``), ``"tick"`` (a short stroke across
     a line of direction ``angle``), ``"arc"`` (radius ``ARC_PX``, from
-    ``angle`` through ``sweep`` degrees) or ``"cross"``."""
+    ``angle`` through ``sweep`` degrees), ``"cross"`` or ``"water_level"``
+    (the shape of :func:`water_level_strokes`, its tip at ``at``)."""
     kind: str
     at: tuple
     angle: float = 0.0
@@ -93,6 +95,17 @@ class Dimension:
     kind: str
     points: tuple
     text: str = ""
+
+
+def water_level_strokes(size=WATER_LEVEL_PX) -> list:
+    """The water level symbol of the drawings: ``[(points, closed)]`` in
+    pixels, with the tip at (0, 0) and y UP. An inverted triangle, ``size``
+    wide and high, and two short horizontal strokes under its tip. Written
+    once, so that the canvas, the PNG and the DXF draw the same one."""
+    s = float(size)
+    return [(((0.0, 0.0), (-0.5 * s, s), (0.5 * s, s)), True),
+            (((-0.35 * s, -0.25 * s), (0.35 * s, -0.25 * s)), False),
+            (((-0.2 * s, -0.45 * s), (0.2 * s, -0.45 * s)), False)]
 
 
 def angle_of(a, b) -> float:
@@ -271,6 +284,15 @@ def _axes(a: Annotation) -> list:
     return out
 
 
+def _water_level(a: Annotation) -> list:
+    """The symbol with its tip at the point, and the text beside it."""
+    at = tuple(a.points[0])
+    out = [Mark("water_level", at)]
+    if a.text:
+        out.append(Label(a.text, at, "beside"))
+    return out
+
+
 def _image(a: Annotation) -> list:
     """The picture over the rectangle of its two points; an empty rectangle
     or no file is the fallback frame at once."""
@@ -299,4 +321,5 @@ _KINDS = {
     AnnotationKind.DIMENSION_ANGLE: _dimension_angle,
     AnnotationKind.AXES: _axes,
     AnnotationKind.IMAGE: _image,
+    AnnotationKind.WATER_LEVEL: _water_level,
 }
