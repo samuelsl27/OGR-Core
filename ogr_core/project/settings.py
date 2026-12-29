@@ -193,7 +193,8 @@ class MethodsSettings:
     # present, TOTAL is what reproduces every published factor of safety
     # for this family — EM §G-5a states its own worked example is in total
     # forces, and it is the one this engine reproduces slice by slice;
-    # Pockoski and Duncan (2000) and Zhu (2003) agree, as does UTEXAS4.
+    # Pockoski and Duncan (2000) and Zhu (2003) agree, and so does another
+    # limit-equilibrium program.
     # What it gives up is a slope with water standing over it: raising a
     # pond adds a purely horizontal force to every vertical face, so an
     # assumption tying X to E·tanθ cannot leave the factor of safety
@@ -478,9 +479,8 @@ class SearchSettings:
     #
     # It exists because a moment method has to take moments about SOMETHING,
     # and a polyline offers no natural point. The reference carries the same
-    # control and describes it the same way: "a single axis point, which will
-    # be used for moment equilibrium calculations, for ALL surfaces generated
-    # by a Block Search or a Path Search".
+    # control, and in it too the point is one for the whole search: every
+    # polyline of a block or a path search takes its moments about it.
     #
     # Both or neither: one coordinate alone does not define a point, and
     # silently pairing it with an automatic other half would be a setting
@@ -640,9 +640,8 @@ class SearchSettings:
     # ---------- Optimize Surfaces (post-processing, non-circular) ----------
     # v0.1.119 — THREE states, and the third one is the default. ``None``
     # means AUTOMATIC: on for Simulated Annealing, off for the others, which
-    # is what the reference documents ("By default the Optimize Surfaces
-    # option is enabled for Simulated Annealing [...] It is recommended that
-    # this option is always enabled"). ``True`` and ``False`` are the user's
+    # is what the reference documents: it starts on for the annealing and the
+    # advice is to leave it on. ``True`` and ``False`` are the user's
     # own answer and always win, so unticking it for an annealing run really
     # unticks it.
     #
@@ -906,9 +905,8 @@ class SearchSettings:
 #: the default per method and nothing says the list cannot grow — and in
 #: v0.1.126 it grew.
 #:
-#: The swarm joins it because the reference says so in as many words:
-#: optimisation is "strongly recommended with PSO, particularly in the
-#: case of multiple mins", since without it a multimodal search hunts
+#: The swarm joins it because the reference advises it for this search,
+#: above all when it looks for several minima, since without it a multimodal search hunts
 #: local minima and can miss the global one. Measured on verification
 #: problem 103, ratio 1.4: 1.3329 without and 1.2538 with.
 _OPTIMIZE_ON_BY_DEFAULT = frozenset({
@@ -933,8 +931,7 @@ def optimize_enabled_for(search: "SearchSettings") -> bool:
     never turning it off.
 
     v0.1.128 — and the non-circular Auto Refine, which the reference also
-    defaults ON ("automatically ON by default for the Auto Refine
-    (Non-Circular) search method"). It cannot join
+    starts with it ON. It cannot join
     ``_OPTIMIZE_ON_BY_DEFAULT``, which is keyed by method: the CIRCULAR
     Auto Refine shares that method id and has nothing to optimise, so
     turning it on there would only produce the note that says it was

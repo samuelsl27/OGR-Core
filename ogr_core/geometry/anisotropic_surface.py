@@ -37,11 +37,10 @@ option to go back.
 **The joints of a Generalized Anisotropic "Angle or Surface" function:
 the closest point.** A joint defined by a surface reads the segment of
 the polyline CLOSEST to the point (:func:`closest_segment_index`,
-:func:`anisotropy_angle_at`), because the reference's help says so in as
-many words: "The point on the anisotropic surface that is closest to the
-given slice base is found, and the angle of the anisotropic surface at
-that point is taken as the angle of anisotropy". Nothing measured says
-otherwise, so they keep it.
+:func:`anisotropy_angle_at`), because that is the rule the
+reference documents for these joints: it looks for the nearest point of
+the surface and gives the joint the dip the surface has there. Nothing
+measured says otherwise, so they keep it.
 
 **At a vertex, under either rule**, the orientation is that of the
 segment drawn FIRST — the one earlier in the polyline — and not an
@@ -281,10 +280,8 @@ def bedding_angle_at(project, material, x: float,
 # v0.1.249 (D231b) -- the joints of a Generalized Anisotropic "Angle or
 # Surface" function defined by a SURFACE: each joint takes the orientation
 # of its own anisotropic surface at the point closest to the slice base,
-# by the closest-point rule, which v0.2.28 leaves to them alone (the
-# reference: "The point on the anisotropic surface
-# that is closest to the given slice base is found, and the angle of the
-# anisotropic surface at that point is taken as the angle of anisotropy").
+# by the closest-point rule, which v0.2.28 leaves to them alone and is the
+# one the reference documents for them.
 def joint_surfaces(project) -> dict:
     """``{material id: {surface id: polyline}}`` for the Generalized
     Anisotropic materials whose "Angle or Surface" joints are defined by a

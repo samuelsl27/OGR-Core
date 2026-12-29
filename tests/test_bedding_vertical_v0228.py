@@ -184,8 +184,7 @@ class TestWhoReadsWhich:
         assert bedding_angle_at(p, m, 10.5, -20.0) == pytest.approx(STEEP)
 
     def test_the_joints_keep_the_closest_point(self):
-        """The reference's help: "The point on the anisotropic surface that
-        is closest to the given slice base is found". Under the fold, where
+        """The rule the reference documents for the joints. Under the fold, where
         the vertical would give 0, the joint reads the steep segment."""
         from ogr_core.geometry.anisotropic_surface import (
             joint_surface_angles_at, joint_surfaces, surface_angles_at)

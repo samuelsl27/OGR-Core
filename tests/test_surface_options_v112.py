@@ -129,10 +129,9 @@ class TestOptimizeSurfaces:
         #
         # v0.1.119 — this line used to read ``s.optimize_enabled is False``
         # with the comment "disabled by default", and that was only half of
-        # what the reference says. Its Simulated Annealing page states the
-        # opposite for that one search: "By default the Optimize Surfaces
-        # option is enabled for Simulated Annealing [...] It is recommended
-        # that this option is always enabled". So the default is not one
+        # what the reference says. For the annealing it documents the
+        # opposite: there the option starts on, and it advises leaving it
+        # on. So the default is not one
         # value, it is per method, and the field is a tri-state whose
         # ``None`` means exactly that.
         assert s.optimize_enabled is None      # automatic

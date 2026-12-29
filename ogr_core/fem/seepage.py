@@ -701,10 +701,10 @@ class SeepageSolver:
 # ======================================================================
 def default_boundary_conditions(mesh, project=None
                                 ) -> SeepageBoundaryConditions:
-    """Default BCs applied when a mesh is generated, mirroring the
-    reference behaviour: *Unknown (P = 0 or Q = 0)* on the slope
-    (the upper contour) and **zero nodal flow** along the left, right and
-    bottom edges of the external boundary.
+    """The BCs a new mesh starts with, the same the reference starts with:
+    the upper contour is a possible seepage face (``UNKNOWN``: either p = 0
+    or q = 0, for the solver to find out), and the two sides and the base
+    of the model are impervious (**zero nodal flow**).
 
     Classification is geometric: boundary nodes sitting on the extreme
     left, right or bottom of the mesh bounding box get zero flow; the

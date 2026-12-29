@@ -550,9 +550,9 @@ class VerticalStressRatio(StrengthModel):
     σ'ₙ ≈ σ'v"), which made it a frictional soil through the origin with
     tan φ = K: a strength that grew with the normal stress the method
     resolved, and that Janbu's correction classed as φ-only (D80). The
-    reference documentation defines the model with the vertical stress
-    "computed from the total weight of each slice, and the pore pressure
-    acting at the center of the base of each slice"; that is the context's
+    reference documentation takes the vertical stress of this model from the
+    slice: its whole weight, less the water pressure at the middle of its
+    base; that is the context's
     ``(W + W_water)/b − u`` (v0.1.214, D166), with no seismic coefficient.
     With the context the strength no longer depends on σ'ₙ, so the method
     reads it as a cohesion (c = τ, tan φ = 0), the same way it reads SHANSEP.
@@ -722,9 +722,8 @@ class AnisotropicLinear(StrengthModel):
     ``ogr_core.project.rules.anisotropic_linear_refusal`` (0 ≤ A ≤ B).
 
     v0.1.225 (D216) -- the TANGENT of the friction angle is interpolated,
-    as the reference documentation's equations write it ("the cohesion and
-    the tangent of the friction angle can be computed for any plane
-    orientation"). Until this version OGR interpolated the angle itself:
+    as the reference documentation's equations write it: c and tan φ are
+    what varies with the orientation of the plane. Until this version OGR interpolated the angle itself:
     with φ1 = 15° and φ2 = 30°, at t = 0.5 that gave 22.5° where the
     equations give 22.91°. The two ends are unchanged bit for bit and the
     parameters mean what they meant, so a saved project needs no migration:
@@ -961,11 +960,9 @@ class DiscreteFunction(StrengthModel):
     the material and interpolated at the base of each slice (v0.1.246,
     D229).
 
-    The reference's documentation: the shear strength is specified "at
-    discrete x,y locations throughout a material" and "can then be
-    interpolated", for the undrained case (cu, φ = 0) or the drained one (c
-    and φ), and for the drained one "the Interpolation is performed
-    independently for Cohesion and friction angle". So:
+    As the reference documents it, the points carry either an undrained
+    strength (cu, φ = 0) or a drained one (c and φ), and in the drained case
+    c and φ are two separate interpolations over the same points. So:
 
         undrained   τ = cu(x, y)
         drained     τ = c(x, y) + max(σ'ₙ, 0)·tan φ(x, y)
@@ -1150,10 +1147,8 @@ class CPhiFunction(StrengthModel):
     functions of the effective normal stress (v0.1.229, D215).
 
     A table of ``rows`` ``(σ'ₙ, c, φ)``. The reference documentation
-    defines the strength type by entering "Effective Normal stress, Cohesion
-    and Friction Angle" and says "the interpolation is done on the cohesion
-    and friction angle level, meaning for a given value of effective normal
-    stress the cohesion and friction angle are interpolated". So between two
+    interpolates the two parameters, and not the shear strength each row
+    gives. So between two
     rows c and φ (the angle, in degrees) are linear in σ'ₙ, and
 
         τ = c(σ'ₙ) + max(σ'ₙ, 0)·tan φ(σ'ₙ).
@@ -1416,9 +1411,9 @@ class AnisotropicStrengthFunction(StrengthModel):
 
     v0.1.218 (D209) — the table is a list of RANGES, ``rows`` of
     ``(angle_to, c, phi)``, as the reference documentation defines this
-    strength type: "discrete angular ranges of slice base inclination, each
-    with its own cohesion and friction angle", entered as "Angle To, c and
-    phi"; the first range starts at -90 and the last must end at +90. So a
+    strength type: the base inclinations are split into intervals, each with
+    its c and its φ, and an interval is entered by the angle it ends at; the
+    first range starts at -90 and the last must end at +90. So a
     row holds from the previous row's angle (exclusive; -90 for the first)
     up to its own (inclusive):
 
@@ -1655,8 +1650,8 @@ class GeneralizedAnisotropic(StrengthModel):
       used to get no distance and fall back without a word.
 
     v0.1.247 (D230) -- what each material gives a slice. The weight is
-    always the parent's (the reference: "The unit weight of the parent
-    material will be used to calculate the weight of a slice"). The water
+    always the parent's, as in the reference: a slice weighs what the
+    material drawn in the model weighs, whatever its base links. The water
     is the parent's while ``use_parent_water`` is True, the default, which
     is what every earlier version computed; with it False, a base whose
     range LINKS a material takes that material's water parameters (water
@@ -1668,8 +1663,8 @@ class GeneralizedAnisotropic(StrengthModel):
     material, so the parent stands for it.
 
     v0.1.248 (D231a) -- the reference's other input, "Angle or Surface"
-    (``input_type``): a BASE strength "for failure planes which are not
-    within the defined orientation range" of the joints, and JOINTS, each at
+    (``input_type``): a BASE strength, for the slice bases whose
+    inclination no joint covers, and JOINTS, each at
     an angle or, from v0.1.249 (D231b), along an anisotropic surface
     (``definition``; the surface's orientation at the point closest to the
     base, as for any anisotropic surface), with its strength, a material or
@@ -1679,8 +1674,7 @@ class GeneralizedAnisotropic(StrengthModel):
     joint answers when there are several, and ``use_base_if_weaker`` whether
     a base weaker than that joint takes over -- all three fixed once per
     function, as its dialog fixes them. The water and the drawdown are the
-    parent's (its note: "Angle or Surface uses the water properties of the
-    parent material"); ``use_parent_water`` belongs to "Angle Range" only.
+    parent's, as the reference notes for this input; ``use_parent_water`` belongs to "Angle Range" only.
 
     Needs the slice base angle → ``needs_context = True``.
     """
@@ -2187,8 +2181,8 @@ class SnowdenModifiedAnisotropicLinear(StrengthModel):
     * the bedding and rock mass strengths are FUNCTIONS of σ'ₙ, each a
       shear-normal function or a C/Phi function ("Shear-Normal function" or
       "Cohesion-Friction function"), and the strength of an intermediate
-      orientation is "a weighted average determined by the linear transition
-      of the anisotropy function":
+      orientation is the average of the two, weighted by where |α| falls
+      between A and B:
 
           τ = (1 − t)·τ_bedding(σ'ₙ) + t·τ_rock mass(σ'ₙ).
 

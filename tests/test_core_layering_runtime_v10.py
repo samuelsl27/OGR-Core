@@ -75,7 +75,7 @@ class TestTheOldPathsFailLoudly:
 
 
 def _ej1_project():
-    """The three-layer slope of OGR Slip2D's ``test_slide_validation_ej1``,
+    """The three-layer slope of OGR Slip2D's ``test_reference_validation_ej1``,
     with the core alone."""
     from ogr_core.geometry import Boundary, BoundaryType, Polyline, Vertex
     from ogr_core.materials import Material

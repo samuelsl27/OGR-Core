@@ -298,9 +298,9 @@ def block_object_refusal(boundary) -> Optional[Refusal]:
       not kinematically admissible, which is what the reference's own
       sorting is there to prevent;
     * the «Left / Right Line Segment» option draws its point on the end
-      segment of that side, which «assumes that the polyline consists of at
-      least two line segments». On a single segment it is refused instead
-      of quietly meaning «anywhere».
+      segment of that side, so the polyline needs a segment for each side:
+      two or more. On a single segment it is refused instead of quietly
+      meaning «anywhere».
     """
     from ..geometry.block_object import (BlockObjectKind, PolylinePointMode,
                                          block_spec_of, left_to_right)
@@ -342,10 +342,9 @@ def block_objects_refusal(project) -> Optional[Refusal]:
     """Why the Block Search objects of ``project`` cannot be searched, or None.
 
     v0.1.232 (D109). Each object on its own (:func:`block_object_refusal`),
-    then the one rule between them: no other object may overlap the lateral
-    extent of a Block Search Polyline. The reference does not allow it
-    «because this is likely to create kinematically inadmissible slip
-    surfaces»; in OGR it is also what keeps the polyline's stretch whole,
+    then the one rule between them: no other object may share a stretch of x
+    with a polyline object. The reference does not allow it either, because
+    the surfaces it gives can hardly slide; in OGR it is also what keeps the polyline's stretch whole,
     since a trial surface is assembled by sorting the vertices of all its
     objects by x and a vertex from another object inside that range would
     cut the stretch in two. Objects that merely touch at an end are allowed.
@@ -915,10 +914,9 @@ def generalized_angle_or_surface_refusal(strength) -> Optional[Refusal]:
 def anisotropic_linear_refusal(strength) -> Optional[Refusal]:
     """Why an Anisotropic Linear model's A and B cannot be used, or None.
 
-    v0.1.225 (D216) — A is "an angular range on either side of the bedding
-    plane orientation" and B − A "the angular range over which the increase
-    from bedding plane to rock mass shear strength takes place" (the
-    reference documentation), so 0 ≤ A ≤ B. A = B is a step, which the
+    v0.1.225 (D216) — both are measured from the dip of the bedding, to
+    either side: up to A the strength is the bedding's, from B on the rock
+    mass's, and in between it goes from one to the other. So 0 ≤ A ≤ B. A = B is a step, which the
     model computes.
     """
     import math
@@ -1315,8 +1313,7 @@ def block_projection_range(start, end, side: str) -> tuple[float, float]:
     other arc between 45° and −45° on the right, for instance, holds every
     ray from 90° to 270°: rays that point back across the surface they are
     meant to close. So the only reading of «45 to −45» on the right is
-    [−45, 45]. The reference writes the convention as "the Start Angle
-    must always be LESS than the End Angle"; a pair written the other way
+    [−45, 45]. The reference asks for the two in increasing order; a pair written the other way
     is read here and reported by :func:`block_angle_notes`, not refused.
 
     Each angle is first brought into its side's closed window, [0, 360]

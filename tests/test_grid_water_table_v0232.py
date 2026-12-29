@@ -14,14 +14,14 @@ nothing computed before changes.
 
 **The external reference** (rule 1) is the reference program's own result
 file for verification problem 12 of OGR Slip2D's bank (the Lanester
-embankment, Pilot et al. 1982): its ``.s01`` stores, slice by slice, the
+embankment, Pilot et al. 1982): its result file stores, slice by slice, the
 pore pressure with which it computed the Bishop minimum, on the circle
 centre (25.193, 15.283), R = 7.715. With the water table as data the grid
 gives that pressure at the midpoints of the slice bases to 0.084 kPa
 (0.038 kPa rms); without it, to 24 kPa (5.1 kPa rms).
 
 **The grid is the one of the reference's model file, not the manual's
-table 12.2.** The table puts points 16 and 21 at x = 26; the ``.slim`` the
+table 12.2.** The table puts points 16 and 21 at x = 26; the model file the
 results come from puts them at x = 26.5. With the table, the same
 comparison gives 0.18 kPa (0.093 rms), so the table is not what the
 reference computed with; a test below keeps that measurement.
@@ -55,7 +55,7 @@ TABLE_12_2_CHANGES = {15: (26.0, 4.2, 80.0), 20: (26.0, 2.5, 100.0)}
 WATER_TABLE_12 = ((0.0, 10.0), (26.0, 10.0), (40.0, 10.0))
 WIDTH_12 = 40.0
 
-#: The 31 base points (x, y) of the Bishop minimum, from the ``.s01``
+#: The 31 base points (x, y) of the Bishop minimum, from the result file
 #: ("minimum slice info ... method=bishop simplified": xb and yb), as the
 #: file writes them.
 BASES_12 = """
@@ -91,7 +91,7 @@ BASES_12 = """
 30.441399083445 9.62742801113575
 30.8162705760004 10
 """
-#: The pore pressure of its 30 slices, kPa, from the ``.s01`` ("Pore
+#: The pore pressure of its 30 slices, kPa, from the result file ("Pore
 #: Pressure", the Bishop column).
 U_12 = """
 8.44501 25.7906 41.7169 51.5704 54.1932 54.2919 53.8131 53.1528 52.4299

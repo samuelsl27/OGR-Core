@@ -299,8 +299,8 @@ def pullout_capacities(
     ``plates`` is ``(distance from head, bearing capacity kN)`` per helix,
     and ``tau_integral(a, b)`` the integral of the soil shear strength
     along the shaft between two distances, kN/m of perimeter. That integral
-    is how "the force contributed by each segment of the effective length
-    which passes through different materials" gets in: with one material it
+    is how a shaft that crosses several soils beyond the cut gets in, each
+    with its own strength over its own length: with one material it
     is ``tau`` times a length, with three it is not.
 
     Only the plates STRICTLY beyond the cut count. That is not a detail:
@@ -494,9 +494,8 @@ class HelicalAnchor(SupportType):
 
         The cylinder that fails in shallow failure and in cylindrical shear
         is a surface THROUGH THE SOIL, not an interface with the steel, so
-        what acts on it is the soil's own strength — which is what the
-        reference says too ("calculated from the shear strength of the
-        surrounding soil"). Asking the material's own model rather than
+        what acts on it is the soil's own strength, as in the reference.
+        Asking the material's own model rather than
         rebuilding ``c + sigma tan phi`` is what makes that true for the
         twenty constitutive models and not only for Mohr-Coulomb; for
         Mohr-Coulomb the two are the same number to the last bit, and a
