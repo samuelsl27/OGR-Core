@@ -1,6 +1,7 @@
 # OGR Core v0.2.39
 
-**En curso, sin etiquetar.** De momento solo cambian tests y texto: ningún cálculo.
+**En curso, sin etiquetar.** El informe PDF puede llevar las dovelas de las superficies que se le den (D533
+de OGR Slip2D). Ningún cálculo cambia.
 
 ## 0. Lo que se encontró
 
@@ -15,13 +16,41 @@
     nadie leyendo, 0 de 70.
 - **El tercer grupo de ensayos del ancla helicoidal no es firme**: corregido en el texto de
   `helical_anchor.py` y en `CHANGELOG_v0.2.38.md`, sección 0.
+- **El informe solo sabía escribir las dovelas del mínimo global de cada método.** Un círculo publicado,
+  metido como superficie del usuario, no tenía tabla (pedido de OGR Slip2D, su D533).
 
 ## 1. Qué cambia
 
+- `generate_report(..., surfaces=[(rótulo, evaluación)])`: una sección nueva, «Slice Data of Chosen
+  Surfaces», detrás de la del mínimo global, con una tabla por superficie en el orden dado y, si es de Sarma,
+  las caras de sus cuñas. Las dos secciones escriben sus tablas con la misma función.
+  - El rótulo lo da el programa, ya en el idioma del lector y con su número; el núcleo lo escapa.
+  - Una superficie sin dovelas lleva su rótulo y una línea que lo dice.
+  - Sin el parámetro, o con una lista vacía, el PDF es el de antes byte a byte, salvo la fecha.
+- `tests/test_report_chosen_surfaces_v0239.py`: 9 casos.
 - `tests/test_api_jobs_v029.py`: `_number_in` espera al número y no al archivo. Escribirlo aparte y renombrarlo
   no servía: en Windows, abrir el archivo justo durante el cambio de nombre da `PermissionError`.
 - `tests/test_api_job_progress_v029.py`: ese test espera al proceso sin leer su avance.
 
 ## 2. Lo que tiene que cambiar cada programa (regla 10)
 
-Nada.
+- **OGR Slip2D**: pasar `surfaces` desde su ventana y desde `report_generate`, y el español de los dos textos
+  nuevos. Sin pasarlo, su informe no cambia.
+- **OGR FEM2D**: nada.
+
+| Dónde | Valor | Inglés |
+|---|---|---|
+| Título de sección del informe | nuevo | Slice Data of Chosen Surfaces |
+| Superficie sin dovelas | nuevo | This surface could not be divided into slices. |
+
+## 3. Pruebas
+
+- **El PDF de antes**, con la fecha fija: idéntico byte a byte al de `680298f` sin el parámetro, con `None` y con
+  `[]`, en dos modelos del banco calculados por OGR Slip2D `1bebcc38` (el problema 44 del manual 02, con Janbu
+  y Spencer, y el 3 del manual de Sarma, con Bishop y Sarma).
+- **El círculo publicado del problema 44** (centro −2,859, 9,936, radio 10,283), como superficie del usuario:
+  Janbu da 0,9210 y el manual publica 0,921. Su tabla sale en el informe con sus 30 dovelas.
+- **Los tests distinguen**: con el orden al revés, con la tabla del mínimo, sin las caras, sin mirar si hay
+  dovelas o sin escapar el rótulo, falla al menos uno.
+- **La suite entera** con este cambio, `--jobs 8` (Windows): 1660 de 1660, código 0, sin fugas. Las de los dos
+  programas se corren antes de etiquetar.
