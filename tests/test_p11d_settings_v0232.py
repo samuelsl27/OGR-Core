@@ -73,8 +73,8 @@ class TestTheDefaults:
         from dataclasses import fields
         from ogr_core.project.settings import AdvancedSettings
         names = [f.name for f in fields(AdvancedSettings)]
-        assert tuple(names[-3:]) == NEW_ADVANCED
-        assert names[-4] == "zero_strength_in_tension"
+        at = names.index("zero_strength_in_tension") + 1
+        assert tuple(names[at:at + 3]) == NEW_ADVANCED
 
 
 class TestTheFile:

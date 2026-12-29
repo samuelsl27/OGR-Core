@@ -1572,6 +1572,17 @@ class AdvancedSettings:
     # program's method; ``rules.janbu_gps_thrust_ratio_refusal`` says which
     # values are a ratio (0 < r < 1). Written only when it is not 1/3.
     janbu_gps_thrust_ratio: float = JANBU_GPS_THRUST_RATIO_DEFAULT
+    # OGR Core 0.2.39 (D492 of OGR Slip2D, the owner's decision of
+    # 2026-12-13) -- which surface a search publishes as the critical one.
+    # False, the default and what it did until now: the lowest of the
+    # ADMISSIBLE surfaces. True: the lowest of all the valid ones, whether
+    # the admissibility checks accept it or not.
+    #
+    # THE CORE DOES NOT APPLY IT: the search is the program's (in Slip2D,
+    # ``SearchResult.critical``), and so is the test that shows it moves the
+    # number (rule 7). A program offers it only once it reads it. Written
+    # only when on.
+    critical_includes_inadmissible: bool = False
 
     @classmethod
     def from_dict(cls, data: dict) -> "AdvancedSettings":
@@ -1826,6 +1837,10 @@ class ProjectSettings:
         if (advanced.get("janbu_gps_thrust_ratio")
                 == JANBU_GPS_THRUST_RATIO_DEFAULT):
             advanced.pop("janbu_gps_thrust_ratio", None)
+        # v0.2.39 (D492 of OGR Slip2D) -- the inadmissible surfaces as
+        # candidates to the critical one, only when on, for the same reason.
+        if not advanced.get("critical_includes_inadmissible"):
+            advanced.pop("critical_includes_inadmissible", None)
         out = {
             "units": self.units.to_dict(),
             "methods": methods,
