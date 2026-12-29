@@ -1,7 +1,11 @@
 # OGR Core v0.2.39
 
-**En curso, sin etiquetar.** El informe PDF puede llevar las dovelas de las superficies que se le den (D533
-de OGR Slip2D). Ningún cálculo cambia.
+**Seis pedidos de OGR Slip2D.** El informe PDF puede llevar las dovelas de las superficies que se le den, el texto
+del ▽ ya no queda tachado, el exceso de presión puede leer la media de la carga repartida sobre la dovela y hay un
+ajuste nuevo para la superficie crítica que se publica; además, se quitan nombres comerciales y frases copiadas.
+
+Ningún cálculo cambia por subir la fijación: la media solo se usa si el programa da el intervalo de la dovela, y el
+ajuste nuevo está apagado y lo aplica el programa.
 
 ## 0. Lo que se encontró
 
@@ -37,6 +41,10 @@ de OGR Slip2D). Ningún cálculo cambia.
     solo cambia en el 105, con Bishop: 0,98975 → 0,98769 y 0,99223 → 1,01501. La superficie de 0,99223 no toca
     ningún costado, así que el cambio parece del camino de la búsqueda y no del terreno.
   - En contra de cambiarlo: un muro casi vertical en el borde del modelo dejaría de ser terreno.
+- **Matar un trabajo tarda unos 2 s en un Windows muy cargado de procesos, y un trabajo corto acaba antes.** Sin
+  corregir: es de antes de esta versión. Salió con la suite de OGR FEM2D, el 2026-12-30, con 1387 procesos
+  abiertos: `taskkill`, que es lo que usa `kill_tree`, tarda de 2,2 a 2,5 s (de 2,1 a 2,3 s sin `/T`). El trabajo
+  dice entonces `state: done` y `killed: True` a la vez. No se ha medido con menos procesos.
 
 ## 1. Qué cambia
 
@@ -74,10 +82,10 @@ de OGR Slip2D). Ningún cálculo cambia.
 
 - **OGR Slip2D**: pasar `surfaces` desde su ventana y desde `report_generate`, y el español de los dos textos
   nuevos. Sin pasarlo, su informe no cambia.
-- **OGR Slip2D**: añadir `"above_right"` a `_label` (`ogr_gui/canvas/annotation_items.py`) y a `_PLACES`
-  (`ogr_api/render_annotations.py`), **en el mismo commit que suba la fijación**: los dos tratan un `place` que no
-  conocen como `"at"`, que pone el texto debajo de la línea. En el lienzo la y va hacia abajo: con
-  `(dx, dy) = ABOVE_RIGHT_PX`, el texto va a `(dx, −alto − dy)`.
+- **OGR Slip2D**: `"above_right"` en su lienzo y en su PNG. **Ya está**, en su `a287016b`, antes de subir la
+  fijación. Al subirla puede leer `ABOVE_RIGHT_PX` directamente y quitar el `getattr`. Un programa que no conozca
+  ese `place` lo trata como `"at"`, que pone el texto debajo de la línea: por eso su suite falló en la CI de las
+  PR 139 a 142 hasta ese commit, con un solo test (`test_its_text_beside_it`).
 - **OGR Slip2D**: pasar a `excess_at` el intervalo de la dovela (sus dos bordes, no el centro y el ancho) cuando
   `LOAD_BY_STRETCHES` está activo, y quitar `_excess_over_top`. **Las dos cosas en el mismo commit**: juntas
   contarían la corrección dos veces.
@@ -106,5 +114,28 @@ de OGR Slip2D). Ningún cálculo cambia.
 - **Los cambios de texto no mueven código**: el `ast` de los 15 `.py` tocados, sin sus docstrings, es el de antes; el
   guardián es el único que cambia. El nuevo, puesto sobre el árbol de antes, encuentra las 12 líneas; sobre el de
   ahora, ninguna.
-- **La suite entera** con todos los cambios, `--jobs 8` (Windows): 1675 de 1675, código 0, sin fugas. Las de los dos
-  programas se corren antes de etiquetar.
+
+**Las suites enteras** (regla 8), en Windows, el 2026-12-30. Los programas midieron `main` en `4a23d0e`
+(`0.2.39.dev0`). Lo que se etiqueta tiene el mismo código: después solo cambian el número de versión y este
+changelog.
+
+| Qué | Resultado |
+|---|---|
+| Este repositorio, con el número 0.2.39 (`5fd1f36`), `--jobs 4` | 1675 de 1675, código 0, sin fugas |
+| OGR Slip2D `a287016b` (fija `v0.2.38`), `--jobs 4 --dev-core` | 8652 casos: 8648 pasan, 0 fallos, 4 saltados, sin fugas, código 0 |
+| OGR FEM2D `fea2c01` (0.0.188, fija `v0.2.36`), `--jobs 4 --dev-core` | 3055 casos: 3050 pasan, 5 fallos, sin fugas, código 1 |
+
+**OGR Slip2D.** Se midió una copia limpia de su `main`. De los cuatro saltados, dos piden el banco de validación,
+que no estaba junto a la copia: corridos aparte con sus dos modelos (problemas 91 y 111), pasan. Los otros dos son
+de otro sistema y de otra versión de Python.
+
+**OGR FEM2D.** Los cinco fallos cancelan un trabajo recién lanzado y lo encuentran ya terminado; la causa probable es
+la de `taskkill`, en la sección 0. **No son de esta versión**: los mismos cinco fallan con la v0.2.36 instalada, tres
+de tres veces con cada núcleo, y el código de los trabajos no ha cambiado desde entonces. Son
+`test_without_grace_the_tree_is_killed`, `test_edited_while_meshing_and_cancelled`,
+`test_meshes_through_the_job_and_cancels`, `test_a_shared_session_has_it_stopped_too` y
+`test_asks_once_and_stops_it`.
+
+**La CI.** Con el código de las PR 138 a 142 pasan, en Linux, la suite de este repositorio con Python 3.11, 3.12 y
+3.13 y las de los dos programas enteras, y los conjuntos de procesos en Windows. En macOS pasan en `main` hasta la
+PR 141; en la 142, que solo cambia textos y un test, GitHub no asignó máquina.
