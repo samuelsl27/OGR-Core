@@ -9,7 +9,9 @@ under it, as the drawings mark it.
 Invariants:
 
 * one point, the tip; saved and read back with the project; never geometry;
-* the primitives are the mark at the point and, with a text, its label;
+* the primitives are the mark at the point and, with a text, its label, to
+  the right of the triangle and wholly over the water line (v0.2.39: it was
+  centred on the tip, and the line struck it through);
 * the shape is written once (``water_level_strokes``), and the DXF writes it
   at the point given, y up, whatever the drawing's unit;
 * a project without one is written as before.
@@ -66,7 +68,14 @@ class TestThePrimitives:
         from ogr_core.annotations.drawing import Label, Mark, primitives
         assert primitives(_level()) == [Mark("water_level", AT)]
         assert primitives(_level("NF")) == [Mark("water_level", AT),
-                                            Label("NF", AT, "beside")]
+                                            Label("NF", AT, "above_right")]
+
+    def test_its_text_clears_the_triangle_and_the_line(self):
+        from ogr_core.annotations.drawing import (ABOVE_RIGHT_PX,
+                                                  water_level_strokes)
+        right, up = ABOVE_RIGHT_PX
+        assert right > max(x for x, _y in water_level_strokes()[0][0])
+        assert up > 0.0
 
     def test_hidden_or_with_no_point_it_is_not_drawn(self):
         from ogr_core.annotations.drawing import primitives
@@ -124,6 +133,26 @@ class TestTheDrawing:
                 for (x, y), (ex, ey) in zip(got, exp):
                     assert abs(x - (AT[0] + ex * px)) < 1e-6
                     assert abs(y - (AT[1] + ey * px)) < 1e-6
+
+    def test_its_text_stands_right_of_the_triangle_over_the_line(self):
+        # measured on the drawing, with a comma, which hangs below the
+        # baseline: the box of the text and not the point it is placed by
+        from ezdxf import bbox
+        from ogr_core.dxf.exporter import _diagonal
+        p = _project(_level("N.F. 18,00"))
+        px = _diagonal(p) / 1000.0
+        for unit, per_metre in (("m", 1.0), ("mm", 1000.0)):
+            _rep, ents = self._export(p, unit)
+            text = next(e for e in ents if e.dxftype() == "TEXT")
+            triangle = next(e for e in ents if e.dxftype() == "LWPOLYLINE"
+                            and e.closed)
+            edge = max(x for x, _y in triangle.get_points("xy"))
+            box = bbox.extents([text])
+            assert box.extmin.x > edge
+            assert box.extmin.y > AT[1] * per_metre
+            at = text.get_placement()[1]
+            assert abs(at.x / per_metre - (AT[0] + 10.0 * px)) < 1e-6
+            assert abs(at.y / per_metre - (AT[1] + 2.0 * px)) < 1e-6
 
     def test_without_text_there_is_none(self):
         _rep, ents = self._export(_project(_level()))

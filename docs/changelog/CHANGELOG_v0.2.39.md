@@ -18,6 +18,8 @@ de OGR Slip2D). Ningún cálculo cambia.
   `helical_anchor.py` y en `CHANGELOG_v0.2.38.md`, sección 0.
 - **El informe solo sabía escribir las dovelas del mínimo global de cada método.** Un círculo publicado,
   metido como superficie del usuario, no tenía tabla (pedido de OGR Slip2D, su D533).
+- **La línea de agua tachaba el texto del símbolo ▽** (D530 de OGR Slip2D). Iba centrado en la altura de la
+  punta del triángulo, que está sobre la línea. Solo le pasa a un ▽ con texto.
 
 ## 1. Qué cambia
 
@@ -28,6 +30,9 @@ de OGR Slip2D). Ningún cálculo cambia.
   - Una superficie sin dovelas lleva su rótulo y una línea que lo dice.
   - Sin el parámetro, o con una lista vacía, el PDF es el de antes byte a byte, salvo la fecha.
 - `tests/test_report_chosen_surfaces_v0239.py`: 9 casos.
+- **El texto del ▽ va a la derecha del triángulo y entero por encima de la línea.** Es un `place` nuevo de
+  `Label`, `"above_right"`, con su distancia en `ogr_core.annotations.drawing.ABOVE_RIGHT_PX` (píxeles, hacia la
+  derecha y hacia arriba). El DXF lo coloca igual. `"beside"` no cambia: lo usan las cotas.
 - `tests/test_api_jobs_v029.py`: `_number_in` espera al número y no al archivo. Escribirlo aparte y renombrarlo
   no servía: en Windows, abrir el archivo justo durante el cambio de nombre da `PermissionError`.
 - `tests/test_api_job_progress_v029.py`: ese test espera al proceso sin leer su avance.
@@ -36,6 +41,10 @@ de OGR Slip2D). Ningún cálculo cambia.
 
 - **OGR Slip2D**: pasar `surfaces` desde su ventana y desde `report_generate`, y el español de los dos textos
   nuevos. Sin pasarlo, su informe no cambia.
+- **OGR Slip2D**: añadir `"above_right"` a `_label` (`ogr_gui/canvas/annotation_items.py`) y a `_PLACES`
+  (`ogr_api/render_annotations.py`), **en el mismo commit que suba la fijación**: los dos tratan un `place` que no
+  conocen como `"at"`, que pone el texto debajo de la línea. En el lienzo la y va hacia abajo: con
+  `(dx, dy) = ABOVE_RIGHT_PX`, el texto va a `(dx, −alto − dy)`.
 - **OGR FEM2D**: nada.
 
 | Dónde | Valor | Inglés |
