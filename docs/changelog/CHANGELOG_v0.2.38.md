@@ -69,4 +69,37 @@ tres consecuencias que conviene saber:
 
 ## 3. Pruebas
 
-PENDIENTE
+En Windows, el 2026-12-29, contra `5dc1daf` (`0.2.38.dev0`), que lleva todo el código de este cambio. Las
+suites, enteras; antes de etiquetar hay que repetirlas contra el núcleo que se etiquete (regla 8).
+
+| Qué | Resultado |
+|---|---|
+| Este repositorio, `--jobs 4` | 1651 de 1651, código 0, sin fugas |
+| OGR Slip2D `458edab1` (fija `v0.2.37`), `--jobs 4 --dev-core` | 8604 casos: 8588 pasan, 13 fallos, 3 saltados, ninguna fuga |
+| OGR FEM2D `8dc7871` (0.0.182, fija `v0.2.36`), `--jobs 8 --dev-core` | 2970 casos en dos corridas: queda 1 fallo, de reloj |
+
+**OGR Slip2D.** Doce de los trece son los que esperan a que adopte la opción (apartado 2):
+
+- ocho de `test_helical_anchor_v1124.py`, por el valor por omisión;
+- `test_the_core_checks_the_tokens_the_editor_offers`, porque el editor no ofrece la opción;
+- `test_every_type_its_rows_help_and_tabs`, `test_every_parameter_its_row_its_key_and_its_help` y
+  `test_the_row_label_and_the_key_say_the_same`, porque le faltan el nombre y el español.
+
+El otro, `test_every_action_is_mapped_or_ui_only`, contaba 121 acciones y hay 122, con este núcleo y con
+la v0.2.37. Slip2D lo corrigió en `0f57b2c8`, y con ese commit pasa contra este núcleo.
+
+En la CI, que corre el Slip2D publicado (`22f0bc1`, fija `v0.2.36`), salen además los cuatro que ya anuncia
+el changelog de la v0.2.37. Salen igual en `main` sin este cambio.
+
+**OGR FEM2D.** La corrida entera coincidió con otra suite de FEM2D y el equipo se quedó sin memoria: un
+bloque murió con 14 archivos sin terminar, y fallaron por ello `test_the_blast_in_a_spherical_cavity` y
+`test_cancel_stops_it_and_the_window_goes_on`. Esos 16 archivos, repetidos después sin otra suite de FEM2D
+a la vez, pasan enteros: 75 de 75. Queda `test_case_005` de `test_gui_interpret_v0015.py`, que pide el
+primer dibujo en 1.0 s y en este PC tarda más con cualquier núcleo: solo, tres veces con cada uno, de 1.18
+a 1.23 s con este y de 1.13 a 1.21 s con la v0.2.36. Es para la sesión de FEM2D.
+
+**La fórmula de antes.** Con `overburden`, las capacidades son idénticas bit a bit a las de la v0.2.36 en 96
+anclas, con agua, capas y cohesión.
+
+**Mutantes**, sobre una copia: 15 cambios en la regla, en el peso efectivo y en la lectura y escritura. Los
+tests nuevos detectan los 15.
