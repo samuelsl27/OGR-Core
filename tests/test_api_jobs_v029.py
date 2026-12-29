@@ -77,6 +77,21 @@ def _wait_for(path: Path, timeout: float = 60.0) -> None:
         time.sleep(0.05)
 
 
+def _number_in(path: Path, timeout: float = 60.0) -> int:
+    """The number another process writes in ``path``. A file exists before
+    what is written in it (v0.2.39: on a busy machine this read it empty),
+    so what is waited for is the number, not the file. Writing it aside and
+    renaming it would not do: on Windows an ``open`` that meets the rename
+    is refused."""
+    deadline = time.time() + timeout
+    while True:
+        try:
+            return int(path.read_text(encoding="ascii"))
+        except (OSError, ValueError):
+            assert time.time() < deadline, f"no number in {path.name}"
+        time.sleep(0.05)
+
+
 def _gone(pid: int, timeout: float = 5.0) -> bool:
     deadline = time.time() + timeout
     while _alive(pid):
@@ -213,8 +228,7 @@ class TestCancel:
         jm = _manager(target=T.sleep_with_child)
         try:
             job = jm.start("sleep", None, "p_1", "h", {})
-            _wait_for(job.folder / "grandchild")
-            kid = int((job.folder / "grandchild").read_text())
+            kid = _number_in(job.folder / "grandchild")
             assert _alive(kid) and job.status()["state"] == "running"
             out = jm.cancel(job.id)
             assert out["state"] == "cancelled", out
