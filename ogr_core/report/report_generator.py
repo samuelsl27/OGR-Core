@@ -185,6 +185,7 @@ def generate_report(
     title: Optional[str] = None,
     factor_report=None,
     figures=None,
+    extra_figures=None,
     translate=None,
     method_name=None,
     standard_name=None,
@@ -201,7 +202,8 @@ def generate_report(
     output_path : str
         Destination .pdf path.
     author, company, title : str, optional
-        Override the project-summary fields.
+        Override the project-summary fields. An author or a company that is
+        empty, or only spaces, in both places prints no row (v0.2.37).
     factor_report : FactorReport, optional
         The run's design-factor report (v0.1.242, D226a). With partial
         factors applied, the report says which, and the headline number is
@@ -213,6 +215,11 @@ def generate_report(
         the global minimums with the caption the report writes for it. The core draws nothing itself: the
         figures need the engine's reading of a search, which it cannot
         import.
+    extra_figures : list of (caption, png bytes), optional
+        v0.2.37 (D530 of OGR Slip2D) -- views the user prepared, in a section
+        of their own («Interpretation Views») after the figures of the
+        methods, in the order given. The caption is printed as it comes,
+        already in the reader's language; an empty one prints none.
     translate : callable, optional
         v0.1.355 (D335) -- the report in the reader's language: every fixed
         text of the report, and every message with a code (the design
@@ -251,8 +258,8 @@ def generate_report(
     standard_of = standard_name or str
     load_of = load_name or str
     summary = project.settings.summary
-    author = author or summary.author or ""
-    company = company or summary.company or ""
+    author = _written(author) or _written(summary.author)
+    company = _written(company) or _written(summary.company)
     # v0.1.433 (D411) -- a default title is the program's, not the user's:
     # in the reader's language (it printed «Untitled Project» in Spanish);
     # a title the user wrote is data. Asked of the title that is PRINTED,
@@ -364,7 +371,10 @@ def generate_report(
         return t
 
     # ---- Title -----------------------------------------------------
-    story.append(Paragraph(title, h_title))
+    # v0.2.37 -- the title, the author, the company and a load's name are the
+    # user's text, and a Paragraph reads markup: «R&D» printed «R&D;», «<SL>»
+    # vanished and an unclosed «<b>» left no report at all
+    story.append(Paragraph(escape(title), h_title))
     story.append(Paragraph(
         "OGR Slip2D — OpenGeoRock Suite", h_sub))
 
@@ -374,11 +384,12 @@ def generate_report(
     # said the project's name, and the demo had never been saved
     path = getattr(project, "file_path", None)
     now = datetime.now().strftime(STAMP_FORMAT)
+    signed = [(label, escape(value)) for label, value in
+              ((T("Author"), author), (T("Company"), company)) if value]
     story.append(kv_table([
-        (T("Project Title"), title),
+        (T("Project Title"), escape(title)),
         (T("File"), escape(str(path)) if path else T("not saved")),
-        (T("Author"), author or "—"),
-        (T("Company"), company or "—"),
+        *signed,
         # v0.1.417 (D351) -- in local time and in the format of the line
         # below: it was the stored ISO stamp, in UTC and to the microsecond
         (T("Date Created"), local_timestamp(summary.date_created) or now),
@@ -600,10 +611,11 @@ def generate_report(
             # v0.1.436 (D415) -- a load the program named reads by its kind
             # and magnitude, which already say «load»: «Carga 'Carga
             # distribuida — 25.0 kN/m²'» said it twice (review of 0.1.436)
+            shown = escape(str(load_of(name)))
             if load_name is not None and not getattr(name, "given", True):
-                rows.append((load_of(name), text))
+                rows.append((shown, text))
             else:
-                rows.append((T("Load '{0}'").format(load_of(name)), text))
+                rows.append((T("Load '{0}'").format(shown), text))
         story.append(kv_table(rows))
         story.append(Spacer(1, 4))
 
@@ -643,6 +655,12 @@ def generate_report(
                                        width, h_method, T, name_of,
                                        factor_report=factor_report,
                                        project=project))
+
+    # ---- 5c. The views the user prepared --------------------------
+    if extra_figures:
+        section(T("Interpretation Views"))
+        story.extend(_extra_figure_flowables(
+            extra_figures, width, doc.height - 2 * _FRAME_PADDING, h_method))
 
     # ---- 6. Valid / Invalid Surfaces ------------------------------
     section(T("Valid / Invalid Surfaces"))
@@ -717,6 +735,12 @@ def generate_report(
 
     doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
     return output_path
+
+
+def _written(text) -> str:
+    """What somebody wrote in a field of the summary, without the spaces
+    around it: empty when it is only spaces."""
+    return str(text or "").strip()
 
 
 def _same(text):
@@ -810,6 +834,43 @@ def _figure_flowables(figures, results, fs_short, width, caption_style,
             Paragraph(caption, caption_style),
             Image(io.BytesIO(png), width=width, height=width * h / max(w, 1)),
         ]))
+    return out
+
+
+#: What a section's heading and its rule take over the first figure, in pt.
+_HEADING_ROOM = 40
+
+
+def _extra_figure_flowables(figures, width, height, caption_style):
+    """One figure per ``(caption, png)`` at the page's width, each under its
+    caption. A tall one is made smaller, in proportion, until it fits a frame
+    of ``height`` together with its caption and the section's heading:
+    reportlab raises ``LayoutError`` with an image taller than its frame. A
+    caption longer than half a page runs over it instead, and leaves the
+    figure the other half.
+
+    They come loose and not in a ``KeepTogether`` each: the caption's style
+    keeps with what follows, as the section's heading and rule do, and the
+    document gathers the run in one block. A ``KeepTogether`` INSIDE that
+    block asks for an endless height (``KeepTogether.wrap``), so the block
+    never fits and the heading stays alone on the page before."""
+    import io
+
+    from reportlab.lib.utils import ImageReader
+    from reportlab.platypus import Image
+    out = []
+    for caption, png in figures:
+        room = height - _HEADING_ROOM
+        text = _written(caption)
+        if text:
+            par = Paragraph(escape(text), caption_style)
+            room -= (par.wrap(width, height)[1] + caption_style.spaceBefore
+                     + caption_style.spaceAfter)
+            out.append(par)
+        w, h = ImageReader(io.BytesIO(png)).getSize()
+        scale = min(width / max(w, 1), max(room, height / 2) / max(h, 1))
+        out.append(Image(io.BytesIO(png), width=w * scale,
+                         height=h * scale))
     return out
 
 

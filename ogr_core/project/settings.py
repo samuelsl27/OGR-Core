@@ -1688,7 +1688,9 @@ DEFAULT_SUMMARY_TITLE = "Untitled Project"
 class ProjectSummary:
     title: str = DEFAULT_SUMMARY_TITLE
     analysis: str = ""
-    author: str = "Samuel Sáez López"
+    #: Whoever uses the program writes it: a new project is signed by nobody
+    #: (v0.2.37, D529 of OGR Slip2D; the company, v0.2.36)
+    author: str = ""
     company: str = ""
     date_created: str = ""
     comments: list[str] = field(default_factory=list)
