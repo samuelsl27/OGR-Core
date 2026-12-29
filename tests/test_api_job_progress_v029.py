@@ -202,14 +202,20 @@ class TestTheExtraFields:
             shutil.rmtree(folder, ignore_errors=True)
 
     def test_a_change_of_phase_is_written_inside_the_throttle(self):
+        # ``proc.wait``, not ``Job.wait``: that one reads progress.json ten
+        # times a second, and on Windows an update that meets a reader is
+        # dropped on purpose (TestAnIntermediateProgressUpdate). Here only
+        # the throttle may lose one. v0.2.39: with a parent that polled
+        # without a pause, 49 jobs of 71 lost a phase; with none, 0 of 70
         from ogr_core.api.jobs import JobManager
         jm = JobManager(target=T.phases,
                         pythonpath=[_HERE])
         try:
             job = jm.start("phases", None, "p_1", "h", {})
-            assert job.wait(120)["state"] == "done"
+            job.proc.wait(timeout=120)
+            assert job.status()["state"] == "done"
             seen = [json.loads(t)["phase"] for t in job.summary()["seen"]]
-            assert seen == ["mesh", "assemble", "solve", "write"]
+            assert seen == ["mesh", "assemble", "solve", "write"], seen
         finally:
             jm.shutdown()
 
