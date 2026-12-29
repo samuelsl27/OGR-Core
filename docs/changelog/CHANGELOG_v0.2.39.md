@@ -20,6 +20,9 @@ de OGR Slip2D). Ningún cálculo cambia.
   metido como superficie del usuario, no tenía tabla (pedido de OGR Slip2D, su D533).
 - **La línea de agua tachaba el texto del símbolo ▽** (D530 de OGR Slip2D). Iba centrado en la altura de la
   punta del triángulo, que está sobre la línea. Solo le pasa a un ▽ con texto.
+- **El exceso de presión leía la carga repartida en el centro de la dovela** (D538 de OGR Slip2D). Una carga que
+  acaba dentro de la dovela contaba entera o no contaba, mientras que el peso de la dovela lleva desde la v0.1.565 de
+  Slip2D la carga integrada: con B̄ = 1, la carga movía σ′v en esa dovela. Slip2D lo corregía por su lado.
 
 ## 1. Qué cambia
 
@@ -33,6 +36,10 @@ de OGR Slip2D). Ningún cálculo cambia.
 - **El texto del ▽ va a la derecha del triángulo y entero por encima de la línea.** Es un `place` nuevo de
   `Label`, `"above_right"`, con su distancia en `ogr_core.annotations.drawing.ABOVE_RIGHT_PX` (píxeles, hacia la
   derecha y hacia arriba). El DXF lo coloca igual. `"beside"` no cambia: lo usan las cotas.
+- **`load_delta_sigma_v`, `delta_sigma_v_at` y `excess_at` aceptan `interval=(x_izq, x_der)`**, la dovela: cada
+  carga repartida que crea exceso aporta la media de su presión vertical sobre ese intervalo, con su factor. La
+  media es exacta, porque la carga es lineal. Sin `interval`, el número de antes.
+- `tests/test_excess_load_mean_v0239.py`: 9 casos.
 - `tests/test_api_jobs_v029.py`: `_number_in` espera al número y no al archivo. Escribirlo aparte y renombrarlo
   no servía: en Windows, abrir el archivo justo durante el cambio de nombre da `PermissionError`.
 - `tests/test_api_job_progress_v029.py`: ese test espera al proceso sin leer su avance.
@@ -45,6 +52,9 @@ de OGR Slip2D). Ningún cálculo cambia.
   (`ogr_api/render_annotations.py`), **en el mismo commit que suba la fijación**: los dos tratan un `place` que no
   conocen como `"at"`, que pone el texto debajo de la línea. En el lienzo la y va hacia abajo: con
   `(dx, dy) = ABOVE_RIGHT_PX`, el texto va a `(dx, −alto − dy)`.
+- **OGR Slip2D**: pasar a `excess_at` el intervalo de la dovela (sus dos bordes, no el centro y el ancho) cuando
+  `LOAD_BY_STRETCHES` está activo, y quitar `_excess_over_top`. **Las dos cosas en el mismo commit**: juntas
+  contarían la corrección dos veces.
 - **OGR FEM2D**: nada.
 
 | Dónde | Valor | Inglés |
@@ -61,5 +71,8 @@ de OGR Slip2D). Ningún cálculo cambia.
   Janbu da 0,9210 y el manual publica 0,921. Su tabla sale en el informe con sus 30 dovelas.
 - **Los tests distinguen**: con el orden al revés, con la tabla del mínimo, sin las caras, sin mirar si hay
   dovelas o sin escapar el rótulo, falla al menos uno.
+- **La media de la carga repartida, contra la corrección que hace hoy Slip2D** (`_excess_over_top`, `1bebcc38`), en
+  18 000 dovelas con cargas al azar: 5275 tienen un borde de carga dentro y la diferencia mayor es de
+  1,6·10⁻¹² kPa. En las demás, el número es el de antes bit a bit, y sin `interval`, en todas.
 - **La suite entera** con este cambio, `--jobs 8` (Windows): 1660 de 1660, código 0, sin fugas. Las de los dos
   programas se corren antes de etiquetar.
