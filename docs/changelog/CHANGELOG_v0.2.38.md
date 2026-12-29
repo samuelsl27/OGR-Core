@@ -14,9 +14,15 @@ tres consecuencias que conviene saber:
 
 ## 0. Lo que se encontró
 
-- **El apoyo crecía sin límite con la profundidad.** Frente a tres grupos de ensayos de arranque en
-  arena, la placa sola sale entre 1.9 y 2.9 veces lo medido. En un talud es el lado inseguro: en ocho
-  ejemplos, el factor de seguridad no cambia en tres y baja entre un 9 y un 32 % en cinco.
+- **El apoyo crecía sin límite con la profundidad.** Frente a ensayos de arranque en arena, la suma de
+  las placas sin tope sale de media 2.9 veces lo medido en los 18 de Tsuha y Aoki (2010) y 1.9 veces en
+  los 13 de Mitsch y Clemence (1985). En 24 ensayos a tamaño real que recoge Perko (2009) sale 2.9 o 1.3
+  veces, según se saque φ del SPT con su ec. 3.14 o con su tabla 3.7: ese tercer grupo no fija la cifra.
+  En un talud es el lado inseguro: en ocho ejemplos, el factor de seguridad no cambia en tres y baja
+  entre un 9 y un 32 % en cinco.
+  *Corregido el 2026-12-29, ya etiquetada la versión: decía que los tres grupos salían «entre 1.9 y 2.9
+  veces lo medido», y la etiqueta `v0.2.38` conserva esa frase, aquí y en el texto de
+  `helical_anchor.py`. No cambia ningún cálculo ni la decisión del tope.*
 - **La cita estaba al revés.** El módulo atribuía `sigma'v·Nq` a Perko (2009). Él compara una expresión
   casi igual con 54 ensayos, ve que se pasa y la sustituye por el peso de dos diámetros de suelo
   (pp. 112-114, ec. 4.18). Tampoco es suya la rotura somera en cilindro: describe un cono (pp. 158-161).
