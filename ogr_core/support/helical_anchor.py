@@ -52,9 +52,14 @@ without the last term, which a thin plate at depth does not need. It grows
 with depth without limit, and this text credited it to Perko (2009). He
 gives the opposite: he compares almost the same expression with 54 load
 tests, finds that it overshoots them, and replaces the overburden with the
-weight of TWO DIAMETERS of soil (pp. 112-114, eq. 4.18). Against three
-groups of uplift tests in sand the uncapped plate gives 1.9 to 2.9 times
-what was measured.
+weight of TWO DIAMETERS of soil (pp. 112-114, eq. 4.18).
+
+Against uplift tests in sand, the sum of the uncapped plates averages 2.9
+times what was measured in the 18 of Tsuha and Aoki (2010), and 1.9 times
+in the 13 of Mitsch and Clemence (1985). In 24 full-scale tests tabulated
+by Perko it averages 2.9 or 1.3 times, depending on whether the friction
+angle is taken from the SPT with his eq. 3.14 or with his table 3.7, so
+that third group does not settle the figure.
 
 ``plate_bearing = "critical_depth"``, the default of a new anchor, is
 
