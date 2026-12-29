@@ -151,11 +151,11 @@ def _loading_bands(project: "Project", x: float, y_bottom: float,
 def load_delta_sigma_v(project: "Project", x: float,
                        slice_width: Optional[float] = None,
                        load_factors: Optional[dict] = None,
-                       line_shares=None) -> float:
+                       line_shares=None, interval=None) -> float:
     """Vertical stress at abscissa ``x`` from the external loads that load.
 
-    Distributed loads contribute their vertical pressure component
-    directly. Line loads contribute their vertical force divided by
+    Distributed loads contribute their vertical pressure component: at
+    ``x`` or, with ``interval``, its mean over the slice (below). Line loads contribute their vertical force divided by
     ``slice_width`` — see the module docstring for why that is
     mesh-dependent and what to do about it. Without a width, line loads
     are skipped rather than guessed at.
@@ -176,6 +176,17 @@ def load_delta_sigma_v(project: "Project", x: float,
     the last slice, whose force it was not on. None, that test: what a
     caller asking at a point that is no slice gets, and the v0.1.458
     behaviour with ``overburden.LOAD_SHARE_AT_EDGES`` off.
+
+    v0.2.39 (D538 of OGR Slip2D) — ``interval`` (``(x_left, x_right)``) is
+    the slice the stress is asked for: each distributed load then adds the
+    MEAN of its vertical pressure over it, ``∫ q dx / (x_right − x_left)``,
+    which is what the slice's weight carries. Read at ``x``, a load that
+    ends inside the slice loads it with all of its pressure or with none,
+    and with B̄ = 1 (Skempton, 1954) the load no longer leaves σ'v where it
+    was. The mean is exact: a load is linear along its length, so over the
+    part of it inside the interval the mean is the pressure at its midpoint.
+    A load over a vertical face covers no width and adds nothing. None, or
+    an interval with no width: the pressure at ``x``.
     """
     import ogr_core.loads.overburden as _ov
     from ogr_core.loads.overburden import _line_load_components
@@ -185,19 +196,26 @@ def load_delta_sigma_v(project: "Project", x: float,
     # switch (v0.1.344: in ``overburden``, no longer in the slicer), so the
     # two readers of the same pressure cannot disagree.
     signed = _ov.SIGNED_SURFACE_PRESSURE
+    x_left, x_right = interval if interval is not None else (x, x)
     total = 0.0
     for load in getattr(project, "distributed_loads", None) or []:
         if not getattr(load, "creates_excess_pore_pressure", False):
             continue
         x1, x2 = load.start.x, load.end.x
         lo, hi = min(x1, x2), max(x1, x2)
-        if not (lo <= x <= hi):
+        at, part = x, 1.0
+        if x_right > x_left:
+            a, b = max(lo, x_left), min(hi, x_right)
+            if not a < b:
+                continue
+            at, part = 0.5 * (a + b), (b - a) / (x_right - x_left)
+        elif not (lo <= x <= hi):
             continue
-        t = 0.0 if abs(x2 - x1) < 1e-12 else (x - x1) / (x2 - x1)
+        t = 0.0 if abs(x2 - x1) < 1e-12 else (at - x1) / (x2 - x1)
         t = max(0.0, min(1.0, t))
         _dx, dy = load.direction_vector()
         p = load.pressure_at(t)
-        q = -p * dy if signed else abs(p * dy)
+        q = (-p * dy if signed else abs(p * dy)) * part
         if load_factors:
             q *= load_factors.get(load.id, 1.0)
         total += q
@@ -251,19 +269,22 @@ def delta_sigma_v_at(project: "Project", x: float, y: float,
                      slice_width: Optional[float] = None,
                      weight_factor: float = 1.0,
                      load_factors: Optional[dict] = None,
-                     line_shares=None) -> float:
+                     line_shares=None, interval=None) -> float:
     """Total change in vertical stress at (x, y), in kPa.
 
     v0.1.244 (D226c) — in a design-standard analysis the weight of the
     bands above is the factored one (``weight_factor``, the factor the
     slice's soil took) and so is each load (``load_factors``); the vertical
     seismic term, a fraction of the soil's, follows the soil.
+
+    ``interval``: the slice's, for its distributed loads
+    (:func:`load_delta_sigma_v`).
     """
     soil = soil_delta_sigma_v(project, x, y, ground_surface_y)
     if weight_factor != 1.0:
         soil *= weight_factor
     loads = load_delta_sigma_v(project, x, slice_width, load_factors,
-                               line_shares)
+                               line_shares, interval)
     return soil + loads + seismic_delta_sigma_v(project, soil)
 
 
@@ -272,7 +293,7 @@ def excess_at(project: "Project", material, x: float, y: float,
               slice_width: Optional[float] = None,
               weight_factor: float = 1.0,
               load_factors: Optional[dict] = None,
-              line_shares=None) -> float:
+              line_shares=None, interval=None) -> float:
     """Δu = B̄ · Δσv for one point, in kPa. Zero when B̄ = 0.
 
     The gate is ``b_bar > 0`` alone, as the reference states: a material
@@ -280,6 +301,9 @@ def excess_at(project: "Project", material, x: float, y: float,
     the rapid-drawdown path, whose gate is ``undrained_behaviour``,
     because there the coefficient describes how much of an UNLOADING the
     pore water follows and B̄ = 0 has a meaning of its own.
+
+    ``interval``: the slice's, for its distributed loads
+    (:func:`load_delta_sigma_v`).
     """
     if material is None or not is_enabled(project):
         return 0.0
@@ -288,4 +312,4 @@ def excess_at(project: "Project", material, x: float, y: float,
         return 0.0
     return b_bar * delta_sigma_v_at(project, x, y, ground_surface_y,
                                     slice_width, weight_factor, load_factors,
-                                    line_shares)
+                                    line_shares, interval)
