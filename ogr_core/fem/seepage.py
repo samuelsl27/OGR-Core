@@ -2689,10 +2689,18 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
             theta_old.append(tuple(p.storage_content(ph_old)
                                    for p, _w in storage[i]))
 
-        active = set(active or ())
         unknown = sorted({b.node_id for b in bcs.nodes
                           if b.bc_type == BCType.UNKNOWN}
                          | {b.node_id for b in bcs.nodes if b.seepage_face})
+        # v0.2.41 -- a node the step before held at P = 0 stays held only
+        # while it is a seepage face. The switching reads ``unknown``: a node
+        # whose condition changed (a reservoir that comes back up over the
+        # face) was never released, and P = 0 was written over its prescribed
+        # head. Taken out one by one, and not by building the set again, so
+        # that the order of the others, and the bits of a model without such
+        # nodes, stay as they were.
+        active = set(active or ())
+        active.difference_update(active.difference(unknown))
         H = list(H_old)
         switches: dict[int, int] = {}
         p_tol = self._face_p_tol()
