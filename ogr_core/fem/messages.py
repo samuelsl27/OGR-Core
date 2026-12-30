@@ -99,6 +99,49 @@ def seepage_note(code: str, **args) -> Coded:
 
 
 # ----------------------------------------------------------------------
+# v0.2.41 -- the conditions that follow a table of time. A catalogue of
+# their own, as the triangulation's below: a program that does not offer them
+# has nothing new to translate.
+
+TIME_TABLE_EMPTY = "seepage_time.table_empty"
+TIME_TABLE_ORDER = "seepage_time.table_order"
+TIME_TABLE_MISSING = "seepage_time.table_missing"
+TIME_TABLE_SHORT = "seepage_time.table_short"
+TIME_TABLE_TYPE = "seepage_time.table_type"
+TIME_STEADY = "seepage_time.steady"
+RESERVOIR_TYPE = "seepage_time.reservoir_type"
+
+SEEPAGE_TIME_MESSAGES = {s.code: s for s in (
+    MessageSpec(TIME_TABLE_EMPTY,
+                "the time table {name!r} needs its points, each of them two "
+                "finite numbers (time, factor)"),
+    MessageSpec(TIME_TABLE_ORDER,
+                "the times of the time table {name!r} must increase: "
+                "{second:.6g} comes after {first:.6g}"),
+    MessageSpec(TIME_TABLE_MISSING,
+                "a boundary condition follows the time table {name!r}, which "
+                "does not exist"),
+    MessageSpec(TIME_TABLE_SHORT,
+                "the time table {name!r} goes from {first:.6g} to {last:.6g} "
+                "and the analysis needs it from {start:.6g} to {end:.6g}"),
+    MessageSpec(TIME_TABLE_TYPE,
+                "the condition {kind} of node {node} has no value for the "
+                "time table {name!r} to multiply"),
+    MessageSpec(TIME_STEADY,
+                "a boundary condition follows the time table {name!r}, and a "
+                "steady analysis has no time"),
+    MessageSpec(RESERVOIR_TYPE,
+                "node {node} is marked as a reservoir and its condition is "
+                "{kind}: only a total head can be one"),
+)}
+
+
+def seepage_time_note(code: str, **args) -> Coded:
+    """The message ``code`` of the conditions in time with ``args``."""
+    return coded(SEEPAGE_TIME_MESSAGES, code, **args)
+
+
+# ----------------------------------------------------------------------
 # v0.2.5 -- what the quality triangulation (``refine``) says about its
 # input, and the notes it leaves on the mesh. A table of their own, with
 # codes ``refine.*``: the programs import each catalogue by name, so a new
