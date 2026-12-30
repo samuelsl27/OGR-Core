@@ -90,8 +90,15 @@ def _read_json(path: Path) -> Optional[dict]:
 
 
 def kill_tree(pid: int) -> None:
-    """Kill ``pid`` and everything it started."""
+    """Kill ``pid`` and everything it started.
+
+    On Windows by hand (:mod:`._wintree`), and with ``taskkill`` only when
+    that cannot be done: ``taskkill`` took from 1.5 to 2.8 s, and a job
+    shorter than that ended by itself while it was being cancelled."""
     if sys.platform == "win32":
+        from . import _wintree
+        if _wintree.kill_tree(pid):
+            return
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
                        capture_output=True, check=False)
     else:  # pragma: no cover - exercised on the POSIX runners
@@ -138,8 +145,10 @@ class Job:
         self.started = time.time()
         self.ended: Optional[float] = None
         self.cancelled = False
-        #: Whether the last cancel had to kill the tree (False: the child
-        #: stopped by itself within the grace).
+        #: Whether the last cancel had to kill the tree. False when the
+        #: child ended by itself: within the grace, or between the decision
+        #: to kill it and the kill, its last word (``status.json``) already
+        #: written; :meth:`status` is then what that file says.
         self.killed = False
         #: Set once the result has been stored under a ``result_id``.
         self.result_id: Optional[str] = None
@@ -248,6 +257,9 @@ class Job:
                     self.proc.wait(timeout=10)
                 except subprocess.TimeoutExpired:  # pragma: no cover
                     pass
+                if _read_json(self.folder / "status.json") is not None:
+                    # it had finished: what was killed was its goodbye
+                    self.killed = False
         return self.status()
 
 

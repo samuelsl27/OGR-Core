@@ -496,8 +496,13 @@ def correlate_pair(values_a: list, values_b: list, rho: float) -> list:
 
     Implemented by rank reordering: ``values_b`` is permuted so that its
     rank order matches a target built from the ranks of ``values_a``.
-    This is the standard Iman-Conover idea, and it preserves each
-    variable's marginal distribution exactly — only the pairing changes.
+    This is the idea of Iman and Conover (1982), for two variables, and it
+    preserves each variable's marginal distribution exactly — only the
+    pairing changes.
+
+    Iman, R. L. and Conover, W. J. (1982). "A distribution-free approach
+    to inducing rank correlation among input variables." Communications
+    in Statistics - Simulation and Computation, 11(3), 311-334.
     """
     n = len(values_a)
     if n < 2 or len(values_b) != n or abs(rho) < 1e-12:
