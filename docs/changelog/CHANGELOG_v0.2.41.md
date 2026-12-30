@@ -73,3 +73,11 @@ rezume cuando su condición cambia, que era un fallo.
     velocidad constante en dos dimensiones**: no se ha encontrado ninguno.
 - **Los tests distinguen**: el caudal con el valor del final del paso, la altura con la media, la marca de embalse
   ignorada y el reloj desde cero hacen fallar 5, 4, 6 y 2 casos.
+- **La suite de este repositorio**, sobre `21a743b` y con `--jobs 4`: 1727 de 1727, sin fugas.
+- **La suite entera de OGR Slip2D** (`e5a5e438`, 0.1.641, que fija la v0.2.39; copia limpia, `--jobs 4 --dev-core`)
+  contra `21a743b`, en Windows, el 2026-12-30: 8785 casos, 8783 pasan, 0 fallos, 2 saltados (uno es de POSIX y el otro,
+  de otra versión de Python), sin fugas.
+- **La suite entera de OGR FEM2D** (`d2d8d3d`, 0.0.189, que fija la v0.2.38; copia limpia, `--jobs 8 --dev-core`)
+  contra `21a743b`, en Windows, el mismo día: 3056 de 3056, sin fugas.
+  - Una corrida anterior no valió: a la copia limpia le faltaba `ogr_fem2d/_engine.pyd`, el motor compilado, que no
+    está en git.
