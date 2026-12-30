@@ -51,3 +51,13 @@ Ningún cálculo cambia por subir la fijación.
 - **Los cinco tests de OGR FEM2D** (`fea2c01`), en sus tres archivos: pasan tres de tres veces con este núcleo. Ese
   día, con menos procesos abiertos, **también pasaron con la v0.2.36**, una vez: que pasen no demuestra el arreglo.
   Lo demuestran el tiempo medido y el test que comprueba que no se llama a `taskkill`.
+- **La suite entera de OGR FEM2D** (`fea2c01`, 0.0.188, `--jobs 4 --dev-core`) contra `73d699a`, en Windows, el
+  2026-12-30: 3055 casos, 3050 pasan, 5 fallos, sin fugas. **No son los cinco de la v0.2.39**, que pasan.
+  - Dos esperan que un cálculo cancelado se pare solo dentro de su margen, y lo hubo que matar:
+    `test_cancel_stops_it_and_the_window_goes_on` y `test_the_summary_waits_for_the_answer`. **Fallan igual con la
+    v0.2.36 instalada**, en una de las repeticiones, así que no son de este cambio.
+  - Tres miden el tiempo que tarda en dibujar la ventana, que no pasa por el código de los trabajos: los dos
+    `test_case_005` y `test_it_does_not_stand_still_with_thousands_of_iterations`.
+  - Repetidos sus cuatro archivos, alternando los dos núcleos: con este, tres fallos en la primera vuelta y ninguno en
+    las dos siguientes; con la v0.2.36, dos en la primera y ninguno en las otras dos. Los `test_case_005` solo han
+    fallado con este núcleo. Van y vienen, como lo que depende de la carga del equipo, pero la causa no se ha medido.
