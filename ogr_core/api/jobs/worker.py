@@ -71,6 +71,35 @@ def _write_json(path: Path, data: dict,
     _replace(tmp, path, tries)
 
 
+def _plain_problems(problems) -> list | None:
+    """The ``problems`` an exception carries, as JSON data: what JSON has no
+    way to write is written as its text (v0.2.40, asked by OGR FEM2D).
+
+    Only for an error that is being reported. A program's own object in
+    that list made the report itself fail, and the job died without saying
+    why it had been refused. A result is still written strictly: there, a
+    value JSON does not know is a defect to be seen."""
+    if not problems:
+        return None
+
+    def plain(v):
+        if v is None or isinstance(v, (bool, int, float, str)):
+            return v
+        if isinstance(v, dict):
+            return {str(k): plain(x) for k, x in v.items()}
+        if isinstance(v, (list, tuple)):
+            return [plain(x) for x in v]
+        return str(v)
+
+    try:
+        # json_args for the floats that are not finite
+        out = json_args({"problems": [plain(p) for p in problems]})["problems"]
+        json.dumps(out, allow_nan=False)
+        return out
+    except Exception:  # noqa: BLE001 - the error matters more than its list
+        return None
+
+
 def _write_pickle(path: Path, data) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     with open(tmp, "wb") as fh:
@@ -180,14 +209,13 @@ def main(argv=None) -> int:
         _write_json(folder / "status.json", {"state": "cancelled"})
         return 0
     except BaseException as exc:  # noqa: BLE001 - reported, not swallowed
-        problems = getattr(exc, "problems", None)
         error = say("api.internal", type=type(exc).__name__, text=str(exc))
         _write_json(folder / "status.json", {
             "state": "failed",
             "error": str(error),
             "error_code": error.code,
             "error_args": json_args(error.args),
-            "problems": list(problems) if problems else None,
+            "problems": _plain_problems(getattr(exc, "problems", None)),
             "traceback": traceback.format_exc()[-4000:],
         })
         return 1

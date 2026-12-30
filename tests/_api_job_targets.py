@@ -95,5 +95,52 @@ def stubborn(ctx):
     return ({}, {})
 
 
+def sleep_with_a_line_of_children(ctx):
+    """A child that starts another one, both asleep; the last one's pid is
+    written by the one that started it."""
+    last = "import time; time.sleep(120)"
+    first = ("import pathlib, subprocess, sys, time; "
+             f"kid = subprocess.Popen([sys.executable, '-c', {last!r}]); "
+             "pathlib.Path(sys.argv[1]).write_text(str(kid.pid)); "
+             "time.sleep(120)")
+    kid = subprocess.Popen([sys.executable, "-c", first,
+                            str(ctx.folder / "great_grandchild")])
+    (ctx.folder / "grandchild").write_text(str(kid.pid), encoding="ascii")
+    time.sleep(120)
+    return ({}, {})
+
+
+class Why:
+    """A problem as a program writes its own: JSON has no way to write it."""
+
+    def __init__(self, text, fails=False):
+        self.text, self.fails = text, fails
+
+    def __str__(self):
+        if self.fails:
+            raise RuntimeError("no text")
+        return self.text
+
+
+class Refused(Exception):
+    def __init__(self, problems):
+        super().__init__("the model was refused")
+        self.problems = problems
+
+
+def refuse(ctx):
+    """Refuse the model with the problems ``data`` asks for."""
+    if ctx.data == "objects":
+        raise Refused([Why("the load has no span"), "plain", 3,
+                       {"where": Why("slice 4"), "value": float("nan")}])
+    if ctx.data == "unwritable":
+        raise Refused([Why("", fails=True)])
+    raise Refused([{"rule": "R1", "where": "slice 4"}])
+
+
+def summary_with_an_object(ctx):
+    return ({}, {"value": Why("not a number")})
+
+
 def provenance():
     return {"program": "tests", "program_version": "9.9.9"}
