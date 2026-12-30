@@ -89,6 +89,7 @@ from ogr_core.fem.seepage_data import (  # noqa: F401
     SeepageBoundaryConditions,
     SeepageResult,
     SegmentBC,
+    TimeTable,
     _change_series,
     _finite_or_none,
     element_fluxes,
@@ -403,6 +404,13 @@ class SeepageSolver:
                     entry[5] = k0
                 vals.extend(k0)
 
+        self._add_applied_flows(bcs, q)
+        return rows, cols, vals, q
+
+    def _add_applied_flows(self, bcs, q: list) -> None:
+        """Add to ``q`` the flows the conditions apply at each node (taken
+        out of :meth:`assemble`, v0.2.41, for the water that enters in a
+        stage)."""
         # Neumann: point fluxes
         for b in bcs.nodes:
             if b.bc_type == BCType.NODAL_FLOW:
@@ -421,8 +429,6 @@ class SeepageSolver:
             half = 0.5 * s.q * L
             q[s.node_a] += half
             q[s.node_b] += half
-
-        return rows, cols, vals, q
 
     def _element_matrices(self):
         """``(rows, cols, entries)`` kept from an earlier call, or None: the
@@ -496,6 +502,18 @@ class SeepageSolver:
                 fixed[b.node_id] = nd.y
         return fixed
 
+    @staticmethod
+    def _steady_problem(bcs):
+        """Why a steady solve refuses ``bcs`` (a coded message), or None
+        (v0.2.41): a condition that follows a time table has no value where
+        there is no time."""
+        why = bcs.problem()
+        if why is None:
+            used = bcs.tables_used()
+            if used:
+                why = M.seepage_time_note(M.TIME_STEADY, name=used[0])
+        return why
+
     # ------------------------------------------------------------------
     def solve(self, bcs: SeepageBoundaryConditions,
               kr: Optional[list] = None,
@@ -524,6 +542,12 @@ class SeepageSolver:
         self._note_degenerate(res)
         self._note_default_props(res)
         self._note_axisymmetric(res)
+        # v0.2.41
+        why = self._steady_problem(bcs)
+        if why is not None:
+            res.notes["error"] = why
+            return res
+        bcs = bcs.on_ground(self.mesh)
 
         fixed = self._dirichlet_values(bcs)
         if extra_dirichlet:
@@ -1513,6 +1537,10 @@ class UnsaturatedSeepageSolver(SeepageSolver):
             res = SeepageResult()
             res.notes["error"] = M.seepage_note(M.EMPTY_MESH)
             return res
+        # v0.2.41 -- the nodes a reservoir does not reach are part of the
+        # seepage face; what cannot be read is refused by the first solve
+        if bcs.problem() is None:
+            bcs = bcs.on_ground(self.mesh)
 
         unknown = [b.node_id for b in bcs.nodes
                    if b.bc_type == BCType.UNKNOWN]
@@ -2664,7 +2692,14 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
         from the stricter answer the relaxed test stops) for 20 % more
         passes, and on 05-020 by 1-4e-5 m; nothing in the bank's published
         figures is that precise, and the steady solver keeps the same test.
+
+        v0.2.41 -- ``bcs`` are those of this step. A step does not know what
+        time it is, so conditions that follow a table are refused with
+        ``ValueError``: give it ``bcs.over(t0, t1)``.
         """
+        why = self._steady_problem(bcs)
+        if why is not None:
+            raise ValueError(why)
         return self._step(bcs, H_old, dt, active)
 
     def _step(self, bcs: SeepageBoundaryConditions, H_old: list,
@@ -2673,6 +2708,7 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
         """:meth:`step`, with ``fluxes=False`` returning the result without
         its element fluxes (v0.1.392, V13): ``solve_transient`` publishes the
         last step of each stage only, and completes that one."""
+        bcs = bcs.on_ground(self.mesh)       # v0.2.41
         n = self.mesh.node_count
         storage = self._node_storage()
         ys = [nd.y for nd in self.mesh.nodes]
@@ -2925,7 +2961,7 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
     # ------------------------------------------------------------------
     def solve_transient(self, stages: list, initial_head: Optional[list] = None,
                         initial_bcs: Optional[SeepageBoundaryConditions] = None,
-                        ) -> list:
+                        *, start_time: float = 0.0) -> list:
         """Run a staged transient analysis.
 
         ``stages`` is a list of :class:`TransientStage` with increasing
@@ -2956,19 +2992,53 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
         v0.1.307 (D295) — the steady field itself is kept on
         ``self.initial_result`` (the return value is unchanged), so the
         project can keep the state at t = 0 that every stage started from.
+
+        Conditions that change within a stage (v0.2.41)
+        -----------------------------------------------
+        A condition of a stage may follow a :class:`TimeTable` of its set.
+        Every time step is then solved with the conditions of that step
+        (:meth:`SeepageBoundaryConditions.over`: a head at its end, a flow
+        by its mean over it), and a node marked as ``reservoir`` passes to
+        the seepage face when the level falls below it and comes back when
+        it rises (:meth:`SeepageBoundaryConditions.on_ground`). The time of
+        the tables is that of ``stage.time``, and the initial steady state
+        takes the conditions at ``start_time``.
+
+        ``start_time`` is when the first stage begins: a program that calls
+        this once per stage, with the heads of the one before, gives it and
+        keeps one clock.
+
+        Such a stage publishes ``notes["water_in"]``, the volume of water
+        that entered through the boundary (negative: that left) over the
+        stage: its conditions at the end no longer tell it. It equals
+        ``storage_change`` but for the tolerance of the iterations. A stage
+        without tables does not get the note, so what is saved of it does
+        not change.
+
+        A table that is missing, is not one, or does not cover the stages
+        that follow it is refused before anything is solved: one result, with
+        its reason in ``notes["error"]``.
         """
         self.initial_result = None
         if not stages:
             return []
         base_bcs = initial_bcs or (stages[0].bcs
                                    or SeepageBoundaryConditions())
+        start_time = float(start_time)
+        why = self._time_problem(stages, base_bcs, start_time,
+                                 initial_head is None)
+        if why is not None:                                      # v0.2.41
+            out = SeepageResult()
+            out.notes["error"] = why
+            return [out]
 
         steady = None
         initial_notes: dict = {}
         if initial_head is not None:
             H = list(initial_head)
         else:
-            steady = self._initial_steady(base_bcs)
+            steady = self._initial_steady(
+                base_bcs.over(start_time, start_time))
             if not steady.total_head:
                 out = SeepageResult()
                 # v0.1.125 — carry the reason through. It used to be
@@ -2996,7 +3066,7 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
 
         results: list = []
         active: set = set()
-        t_prev = 0.0
+        t_prev = start_time
         advanced = False
         for k, stage in enumerate(stages):
             bcs = stage.bcs or base_bcs
@@ -3040,11 +3110,22 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
             all_ok = True
             iters = 0
             last = None
-            for _ in range(nsteps):
+            timed = bool(bcs.tables_used())                      # v0.2.41
+            water_in: list[float] = []
+            for i in range(nsteps):
+                step_bcs = bcs
+                if timed:
+                    step_bcs = bcs.over(
+                        t_prev + i * dt,
+                        stage.time if i == nsteps - 1
+                        else t_prev + (i + 1) * dt)
                 # v0.1.392 (V13) -- only the last step of the stage is
                 # published, and only it gets its element fluxes
-                H, active, ok, it, last = self._step(bcs, H, dt, active,
+                H, active, ok, it, last = self._step(step_bcs, H, dt, active,
                                                      fluxes=False)
+                if timed:
+                    water_in.append(dt * self._inflow(step_bcs, active,
+                                                      last))
                 iters += it
                 all_ok = all_ok and ok
                 advanced = True
@@ -3072,6 +3153,8 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
                 "label": stage.label,
                 "own_bcs": stage.has_own_bcs,     # v0.1.433 (D411)
             })
+            if timed:
+                last.notes["water_in"] = math.fsum(water_in)
             last.notes.update(initial_notes)
             if not all_ok:
                 # v0.1.273 (D266) — both are settings of the project (the
@@ -3081,6 +3164,38 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
             results.append(last)
             t_prev = stage.time
         return results
+
+    @staticmethod
+    def _time_problem(stages, base_bcs, start_time, steady_start):
+        """Why the conditions of ``stages`` cannot be followed in time (a
+        coded message), or None (v0.2.41)."""
+        if steady_start:
+            why = base_bcs.time_problem(start_time, start_time)
+            if why is not None:
+                return why
+        t_prev = start_time
+        for stage in stages:
+            bcs = stage.bcs or base_bcs
+            why = (bcs.time_problem(t_prev, stage.time)
+                   if stage.time > t_prev else bcs.problem())
+            if why is not None:
+                return why
+            t_prev = max(t_prev, stage.time)
+        return None
+
+    def _inflow(self, bcs, active, result) -> float:
+        """The water that enters the domain per unit time in ``result``, a
+        solved step with the conditions ``bcs`` and the face nodes
+        ``active`` held (v0.2.41): the flows applied and what the held nodes
+        supply. The reactions of the other nodes are the round-off of the
+        solve, and are left out."""
+        if result is None or not result.reactions:
+            return 0.0
+        q = [0.0] * self.mesh.node_count
+        self._add_applied_flows(bcs, q)
+        held = set(self._dirichlet_values(bcs.on_ground(self.mesh)))
+        return math.fsum(q + [result.reactions[i]
+                              for i in sorted(held.union(active))])
 
     # ------------------------------------------------------------------
     def _auto_time_steps(self, span: float) -> int:

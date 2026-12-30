@@ -38,6 +38,7 @@ from .seepage_data import (  # noqa: F401
     SeepageBoundaryConditions,
     SeepageResult,
     SegmentBC,
+    TimeTable,
     element_fluxes,
     hydraulic_props_of,
     restore_derived,
@@ -47,6 +48,7 @@ __all__ = [
     "DEGENERATE_SHAPE_RATIO", "Element", "Mesh", "Node",
     "triangle_shape_ratio", "triangle_gradient_quality",
     "triangle_conditioning_quality", "BCType", "NodeBC", "SegmentBC",
-    "SeepageBoundaryConditions", "SeepageResult", "element_fluxes",
+    "SeepageBoundaryConditions", "SeepageResult", "TimeTable",
+    "element_fluxes",
     "hydraulic_props_of", "restore_derived",
 ]

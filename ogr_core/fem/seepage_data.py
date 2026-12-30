@@ -17,12 +17,15 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from bisect import bisect_left
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Optional
 
 from ogr_core.enum_fields import enum_fields
 from ogr_core.hydraulic.hydraulic_properties import HydraulicProperties
+
+from . import messages as M
 
 
 # ======================================================================
@@ -35,19 +38,118 @@ class BCType(Enum):
     UNKNOWN = "unknown"          # seepage face (P = 0 or Q = 0)
 
 
+#: The conditions whose value a time table multiplies at the END of a time
+#: step, and those it multiplies by its MEAN over the step (v0.2.41).
+_HEAD_TYPES = (BCType.TOTAL_HEAD, BCType.PRESSURE_HEAD)
+_FLOW_TYPES = (BCType.NODAL_FLOW,)
+
+
+@dataclass(frozen=True)
+class TimeTable:
+    """A factor that changes with time, ``points`` of (time, factor),
+    straight between them (v0.2.41).
+
+    It multiplies the value of the conditions that name it. It is defined
+    from its first time to its last one and nowhere else: what a reservoir
+    or a rain does after its record is not in the record, so an analysis
+    that needs it is refused (:meth:`SeepageBoundaryConditions.time_problem`)
+    and nothing is assumed.
+    """
+
+    points: tuple = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "points", tuple(
+            tuple(p) if isinstance(p, (list, tuple)) else p
+            for p in self.points))
+
+    def problem(self, name: str = ""):
+        """Why this is not a table (a coded message), or None."""
+        def number(v):
+            return (isinstance(v, (int, float)) and not isinstance(v, bool)
+                    and math.isfinite(v))
+        if not self.points or any(
+                not isinstance(p, tuple) or len(p) != 2
+                or not all(number(v) for v in p) for p in self.points):
+            return M.seepage_time_note(M.TIME_TABLE_EMPTY, name=name)
+        for (a, _fa), (b, _fb) in zip(self.points, self.points[1:]):
+            if not b > a:
+                return M.seepage_time_note(M.TIME_TABLE_ORDER, name=name,
+                                           first=a, second=b)
+        return None
+
+    def covers(self, start: float, end: float) -> bool:
+        """Whether the table is defined from ``start`` to ``end``, but for
+        the rounding of times that are sums of steps."""
+        tol = 1e-9 * max(abs(start), abs(end), abs(self.points[-1][0]))
+        return (self.points[0][0] <= start + tol
+                and end <= self.points[-1][0] + tol)
+
+    def at(self, t: float) -> float:
+        """The factor at ``t`` (its first or its last one outside)."""
+        pts = self.points
+        if t <= pts[0][0]:
+            return float(pts[0][1])
+        if t >= pts[-1][0]:
+            return float(pts[-1][1])
+        k = bisect_left(pts, t, key=lambda p: p[0])
+        (a, fa), (b, fb) = pts[k - 1], pts[k]
+        if t == b:
+            return float(fb)
+        return float(fa + (fb - fa) * ((t - a) / (b - a)))
+
+    def mean(self, t0: float, t1: float) -> float:
+        """The mean factor from ``t0`` to ``t1``: the exact integral of the
+        straight pieces over the span. Integrated from the factor at ``t0``
+        up, so a constant table gives its constant to the bit."""
+        base = self.at(t0)
+        if not t1 > t0:
+            return base
+        times = [t0] + [p[0] for p in self.points if t0 < p[0] < t1] + [t1]
+        above = [self.at(t) - base for t in times]
+        area = math.fsum((b - a) * (fa + fb) / 2.0 for a, b, fa, fb in zip(
+            times, times[1:], above, above[1:]))
+        return base + area / (t1 - t0)
+
+    def to_dict(self) -> dict:
+        return {"points": [[float(t), float(f)] for t, f in self.points]}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "TimeTable":
+        return cls(tuple((float(t), float(f)) for t, f in d["points"]))
+
+
 @enum_fields(bc_type=BCType)
 @dataclass
 class NodeBC:
-    """Boundary condition applied at a single mesh node."""
+    """Boundary condition applied at a single mesh node.
+
+    v0.2.41 -- ``table`` names the :class:`TimeTable` of the set that
+    multiplies ``value`` in a transient ("": none, the value is constant).
+    ``reservoir`` says that a TOTAL_HEAD is free water standing on the
+    ground: where its level is below the node there is no water, and the node
+    is a seepage face. It has to be said, because a total head below a node
+    is right on a side of the model, where it is the water table inside the
+    ground and the node above it is in suction.
+    """
 
     node_id: int
     bc_type: BCType
     value: float = 0.0
     seepage_face: bool = False
+    table: str = ""
+    reservoir: bool = False
 
     def to_dict(self) -> dict:
-        return {"node_id": self.node_id, "bc_type": self.bc_type.value,
-                "value": self.value, "seepage_face": self.seepage_face}
+        d = {"node_id": self.node_id, "bc_type": self.bc_type.value,
+             "value": self.value, "seepage_face": self.seepage_face}
+        # v0.2.41 -- only when they say something: a set without them is
+        # written, and fingerprinted, as it always was
+        if self.table:
+            d["table"] = self.table
+        if self.reservoir:
+            d["reservoir"] = True
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "NodeBC":
@@ -56,59 +158,168 @@ class NodeBC:
         from ..file_messages import read_enum
         return cls(int(d["node_id"]), read_enum(BCType, d["bc_type"]),
                    float(d.get("value", 0.0)),
-                   bool(d.get("seepage_face", False)))
+                   bool(d.get("seepage_face", False)),
+                   str(d.get("table") or ""),
+                   bool(d.get("reservoir", False)))
 
 
 @dataclass
 class SegmentBC:
     """Infiltration applied over a boundary segment (flux per unit
     length). Distributed to the two end nodes as q*L/2 each, which is the
-    exact consistent load vector for a linear element."""
+    exact consistent load vector for a linear element. ``table`` as in
+    :class:`NodeBC` (v0.2.41)."""
 
     node_a: int
     node_b: int
     q: float = 0.0
     seepage_face: bool = False
+    table: str = ""
 
     def to_dict(self) -> dict:
-        return {"node_a": self.node_a, "node_b": self.node_b, "q": self.q,
-                "seepage_face": self.seepage_face}
+        d = {"node_a": self.node_a, "node_b": self.node_b, "q": self.q,
+             "seepage_face": self.seepage_face}
+        if self.table:
+            d["table"] = self.table
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "SegmentBC":
         return cls(int(d["node_a"]), int(d["node_b"]),
                    float(d.get("q", 0.0)),
-                   bool(d.get("seepage_face", False)))
+                   bool(d.get("seepage_face", False)),
+                   str(d.get("table") or ""))
 
 
 @dataclass
 class SeepageBoundaryConditions:
-    """The full BC set for a mesh."""
+    """The full BC set for a mesh.
+
+    v0.2.41 -- ``tables``: the :class:`TimeTable` each condition's ``table``
+    names. They are read by a transient (``TransientSeepageSolver``), which
+    takes from here the plain conditions of each of its time steps
+    (:meth:`over`); a steady analysis with one is refused.
+    """
 
     nodes: list[NodeBC] = field(default_factory=list)
     segments: list[SegmentBC] = field(default_factory=list)
+    tables: dict[str, TimeTable] = field(default_factory=dict)
 
     def add_node(self, node_id: int, bc_type: BCType, value: float = 0.0,
-                 seepage_face: bool = False) -> None:
+                 seepage_face: bool = False, *, table: str = "",
+                 reservoir: bool = False) -> None:
         self.nodes = [b for b in self.nodes if b.node_id != node_id]
-        self.nodes.append(NodeBC(node_id, bc_type, value, seepage_face))
+        self.nodes.append(NodeBC(node_id, bc_type, value, seepage_face,
+                                 table, reservoir))
 
     def add_segment(self, a: int, b: int, q: float,
-                    seepage_face: bool = False) -> None:
-        self.segments.append(SegmentBC(a, b, q, seepage_face))
+                    seepage_face: bool = False, *, table: str = "") -> None:
+        self.segments.append(SegmentBC(a, b, q, seepage_face, table))
 
     def of_type(self, bc_type: BCType) -> list[NodeBC]:
         return [b for b in self.nodes if b.bc_type == bc_type]
 
+    # ------------------------------------------------------------------
+    # v0.2.41 -- in time
+    # ------------------------------------------------------------------
+    def tables_used(self) -> list[str]:
+        """The names of the tables some condition follows, sorted."""
+        return sorted({b.table for b in self.nodes if b.table}
+                      | {s.table for s in self.segments if s.table})
+
+    def problem(self):
+        """Why these conditions cannot be read (a coded message), or None:
+        a mark or a table on a condition that has no use for it. A setting
+        that does nothing is refused, not ignored."""
+        for b in self.nodes:
+            if b.reservoir and b.bc_type != BCType.TOTAL_HEAD:
+                return M.seepage_time_note(M.RESERVOIR_TYPE, node=b.node_id,
+                                           kind=b.bc_type.value)
+            if b.table and b.bc_type not in _HEAD_TYPES + _FLOW_TYPES:
+                return M.seepage_time_note(M.TIME_TABLE_TYPE, node=b.node_id,
+                                           kind=b.bc_type.value, name=b.table)
+        return None
+
+    def time_problem(self, start: float, end: float):
+        """Why these conditions cannot be followed from ``start`` to ``end``
+        (a coded message), or None."""
+        why = self.problem()
+        if why is not None:
+            return why
+        for name in self.tables_used():
+            table = self.tables.get(name)
+            if table is None:
+                return M.seepage_time_note(M.TIME_TABLE_MISSING, name=name)
+            why = table.problem(name)
+            if why is not None:
+                return why
+            if not table.covers(start, end):
+                return M.seepage_time_note(
+                    M.TIME_TABLE_SHORT, name=name, first=table.points[0][0],
+                    last=table.points[-1][0], start=start, end=end)
+        return None
+
+    def over(self, t0: float, t1: float) -> "SeepageBoundaryConditions":
+        """The plain conditions, without tables, of the time step from
+        ``t0`` to ``t1`` (equal: of that instant); the set itself when no
+        condition follows one.
+
+        A head takes the factor at ``t1``: backward Euler solves the
+        equation at the end of the step. A flow takes the MEAN factor of the
+        step: what the step adds to the ground is the flow times its length,
+        so with the mean the water that enters is the integral of the record
+        whatever the step, and with the value at the end it is not (measured
+        with two showers in a day and ten steps: 72 % of the rain).
+        """
+        used = self.tables_used()
+        if not used:
+            return self
+        end = {k: self.tables[k].at(t1) for k in used}
+        mean = {k: self.tables[k].mean(t0, t1) for k in used}
+        return SeepageBoundaryConditions(
+            nodes=[b if not b.table else replace(
+                b, table="", value=b.value * (
+                    mean if b.bc_type in _FLOW_TYPES else end)[b.table])
+                for b in self.nodes],
+            segments=[s if not s.table else replace(
+                s, table="", q=s.q * mean[s.table]) for s in self.segments])
+
+    def on_ground(self, mesh) -> "SeepageBoundaryConditions":
+        """The conditions with every ``reservoir`` settled: a node at or
+        below its level keeps the total head, and one above it is a seepage
+        face (UNKNOWN), which is what ground the water has left is. The set
+        itself when no node is marked."""
+        if not any(b.reservoir for b in self.nodes):
+            return self
+        ys = [nd.y for nd in mesh.nodes]
+        # a level given as the elevation of a node wets it
+        tol = max(1e-12, 1e-9 * ((max(ys) - min(ys)) or 1.0))
+
+        def settled(b):
+            if not b.reservoir:
+                return b
+            if ys[b.node_id] > b.value + tol:
+                return NodeBC(b.node_id, BCType.UNKNOWN)
+            return replace(b, reservoir=False)
+        return SeepageBoundaryConditions(
+            nodes=[settled(b) for b in self.nodes], segments=self.segments,
+            tables=self.tables)
+
+    # ------------------------------------------------------------------
     def to_dict(self) -> dict:
-        return {"nodes": [n.to_dict() for n in self.nodes],
-                "segments": [s.to_dict() for s in self.segments]}
+        d = {"nodes": [n.to_dict() for n in self.nodes],
+             "segments": [s.to_dict() for s in self.segments]}
+        if self.tables:                                  # v0.2.41
+            d["tables"] = {k: t.to_dict() for k, t in self.tables.items()}
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "SeepageBoundaryConditions":
         return cls(
             nodes=[NodeBC.from_dict(n) for n in d.get("nodes", [])],
             segments=[SegmentBC.from_dict(s) for s in d.get("segments", [])],
+            tables={str(k): TimeTable.from_dict(t)
+                    for k, t in (d.get("tables") or {}).items()},
         )
 
 
