@@ -61,12 +61,12 @@ Ningún cálculo cambia por subir la fijación.
   - Repetidos sus cuatro archivos, alternando los dos núcleos: con este, tres fallos en la primera vuelta y ninguno en
     las dos siguientes; con la v0.2.36, dos en la primera y ninguno en las otras dos. Los `test_case_005` solo han
     fallado con este núcleo. Van y vienen, como lo que depende de la carga del equipo, pero la causa no se ha medido.
-- **La suite entera de OGR Slip2D** (`fcbbbfca`, 0.1.633, copia limpia, `--jobs 4 --dev-core`) contra `f35310e`, en
-  Windows, el mismo día: 8669 casos, 8666 pasan, 1 fallo, 2 saltados (uno es de POSIX y el otro, de otra versión de
-  Python), sin fugas. Falla `test_the_same_counters` (`test_slope_limit_refusals_v1261.py`): la búsqueda en paralelo
-  volvió esa vez a un solo proceso. Repetido pasa tres de tres veces, y su archivo entero también. Slip2D no usa los
-  trabajos del núcleo, lo único que cambia aquí además de una cita; ese día corrían otras dos suites en el equipo, y
-  la causa no se ha medido.
+- **La suite entera de OGR Slip2D** (`c9c3913b`, 0.1.635, que fija la v0.2.39; copia limpia, `--jobs 4 --dev-core`)
+  contra `b14661c`, en Windows, el mismo día: 8726 casos, 8724 pasan, 0 fallos, 2 saltados (uno es de POSIX y el otro,
+  de otra versión de Python), sin fugas.
+  - Una corrida anterior, sobre `fcbbbfca` (0.1.633), tuvo un fallo de 8669: `test_the_same_counters`, porque la
+    búsqueda en paralelo volvió esa vez a un solo proceso. No se ha repetido. Ese día corrían otras dos suites en el
+    equipo, y la causa no se ha medido.
 - **La CI de la PR 145**, con este código: los nueve trabajos en verde, con las suites de los dos programas en Linux y
   los conjuntos de procesos en Windows y en macOS.
 - **La suite de este repositorio**, con el número 0.2.40 y `--jobs 4`: 1688 de 1688, sin fugas.
