@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Samuel Sáez López
 """
-v0.2.42 — the DXF reader reads ELLIPSE, gives splines and ellipses as the
+v0.2.42 — the DXF reader reads ELLIPSE when asked (``ellipses=True``),
+gives splines and ellipses as the
 arcs that follow them (``curves_as_arcs=True``), and says by layer what it
 left out. Asked by OGR FEM2D.
 
@@ -93,7 +94,7 @@ class TestEllipse:
     def test_a_whole_one_is_a_closed_line_on_the_ellipse(self, tmp_path):
         doc, msp = _doc()
         _ellipse(msp)
-        cat = _read(doc, tmp_path, segments_per_circle=128)
+        cat = _read(doc, tmp_path, ellipses=True, segments_per_circle=128)
         p = _only(cat)
         assert cat.skipped == {}
         assert p.closed and p.points[0] == p.points[-1] and p.n == 129
@@ -107,12 +108,13 @@ class TestEllipse:
     def test_the_density_is_the_circles(self, tmp_path):
         doc, msp = _doc()
         _ellipse(msp)
-        assert _only(_read(doc, tmp_path, segments_per_circle=32)).n == 33
+        assert _only(_read(doc, tmp_path, ellipses=True,
+                           segments_per_circle=32)).n == 33
 
     def test_a_piece_goes_from_its_start_to_its_end(self, tmp_path):
         doc, msp = _doc()
         _ellipse(msp, start_param=0.0, end_param=math.pi / 2)
-        p = _only(_read(doc, tmp_path))
+        p = _only(_read(doc, tmp_path, ellipses=True))
         c, s = math.cos(TILT), math.sin(TILT)
         assert not p.closed and p.n == 17
         assert math.dist(p.points[0], (3 + A * c, 1 + A * s)) < 1e-12
@@ -122,7 +124,7 @@ class TestEllipse:
         doc, msp = _doc()
         msp.add_ellipse((0, 0), major_axis=(A, 0), ratio=B / A,
                         start_param=1.5 * math.pi, end_param=0.5 * math.pi)
-        p = _only(_read(doc, tmp_path))
+        p = _only(_read(doc, tmp_path, ellipses=True))
         assert math.dist(p.points[0], (0, -B)) < 1e-12
         assert math.dist(p.points[-1], (0, B)) < 1e-12
         assert min(q[0] for q in p.points) > -1e-12
@@ -134,15 +136,29 @@ class TestEllipse:
         msp.add_ellipse((0, 0), major_axis=(A, 0), ratio=B / A,
                         start_param=0.0, end_param=math.pi / 2,
                         dxfattribs={"extrusion": (0, 0, -1)})
-        p = _only(_read(doc, tmp_path))
+        p = _only(_read(doc, tmp_path, ellipses=True))
         assert math.dist(p.points[0], (A, 0)) < 1e-12
         assert math.dist(p.points[-1], (0, -B)) < 1e-12
+
+    def test_it_is_read_when_it_is_asked_for(self, tmp_path):
+        """By default it is counted among the skipped, as it was: a program
+        that says what was left out would otherwise get it flattened without
+        a word."""
+        doc, msp = _doc()
+        _ellipse(msp)
+        cat = _read(doc, tmp_path)
+        assert cat.layers == [] and cat.skipped == {"ELLIPSE": 1}
+        assert _read(doc, tmp_path, keep_arcs=True).skipped == {"ELLIPSE": 1}
+        for kw in ({"ellipses": True},
+                   {"keep_arcs": True, "curves_as_arcs": True}):
+            cat = _read(doc, tmp_path, **kw)
+            assert _only(cat).source == "ELLIPSE" and cat.skipped == {}
 
     def test_out_of_the_plane_it_is_left_out_and_said(self, tmp_path):
         doc, msp = _doc()
         msp.add_ellipse((0, 0, 0), major_axis=(A, 0, 0), ratio=B / A,
                         dxfattribs={"extrusion": (0, 1, 1), "layer": "TILTED"})
-        cat = _read(doc, tmp_path)
+        cat = _read(doc, tmp_path, ellipses=True)
         assert cat.skipped == {"ELLIPSE (not in the XY plane)": 1}
         assert cat.skipped_by_layer == {
             "TILTED": {"ELLIPSE (not in the XY plane)": 1}}
@@ -150,7 +166,7 @@ class TestEllipse:
     def test_the_unit(self, tmp_path):
         doc, msp = _doc()
         msp.add_ellipse((1000, 0), major_axis=(A * 1000, 0), ratio=B / A)
-        p = _only(_read(doc, tmp_path, unit="mm"))
+        p = _only(_read(doc, tmp_path, ellipses=True, unit="mm"))
         x0, y0, x1, y1 = p.bbox()
         assert abs(x1 - x0 - 2 * A) < 1e-12 and abs(y1 - y0 - 2 * B) < 1e-12
 
@@ -171,7 +187,7 @@ class TestCurvesAsArcs:
         assert max(abs(_off(_mid(p, k))) for k in p.arcs) < 1e-2
         # its area against pi a b: closer than the 64 chords, with fewer
         # pieces than them
-        flat = _only(_read(doc, tmp_path, "b.dxf"))
+        flat = _only(_read(doc, tmp_path, "b.dxf", ellipses=True))
         exact = math.pi * A * B
         assert p.n < flat.n
         assert abs(_area_with_arcs(p) - exact) < 0.02 * abs(
@@ -246,8 +262,8 @@ class TestCurvesAsArcs:
         alone it is refused, because it would do nothing."""
         doc, msp = _doc()
         _ellipse(msp)
-        a = _only(_read(doc, tmp_path, "a.dxf"))
-        b = _only(_read(doc, tmp_path, "b.dxf", keep_arcs=True))
+        a = _only(_read(doc, tmp_path, "a.dxf", ellipses=True))
+        b = _only(_read(doc, tmp_path, "b.dxf", ellipses=True, keep_arcs=True))
         assert a.points == b.points and b.arcs == {}
         with pytest.raises(ValueError):
             _read(doc, tmp_path, "c.dxf", curves_as_arcs=True)

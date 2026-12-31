@@ -15,8 +15,10 @@ What it handles
   discretising **bulges** (the arc segments a polyline can carry).
 * ``ARC``, ``CIRCLE`` — discretised at a user-chosen density.
 * ``SPLINE`` — flattened at a user-chosen density.
-* ``ELLIPSE``, whole or a piece of one (v0.2.42) — discretised as a circle
-  is, by its parameter.
+* ``ELLIPSE``, whole or a piece of one, with ``ellipses=True`` (v0.2.42) —
+  discretised as a circle is, by its parameter. Without it, it is counted in
+  ``skipped`` as it always was: a program that tells its user what was left
+  out, and what was flattened, has to know that it asked for them.
 
 Curve discretisation is expressed as **segments per full circle**, which
 is the parameter that behaves consistently whether the entity is a small
@@ -603,7 +605,7 @@ def _ocs_to_wcs(ocs, p):
 
 # ======================================================================
 def read_dxf(path, unit: str = "m", segments_per_circle: int = 64,
-             keep_arcs: bool = False, *,
+             keep_arcs: bool = False, *, ellipses: bool = False,
              curves_as_arcs: bool = False) -> DxfCatalogue:
     """Read a DXF file into a :class:`DxfCatalogue`.
 
@@ -619,10 +621,11 @@ def read_dxf(path, unit: str = "m", segments_per_circle: int = 64,
             bulges) as arcs. They come as pieces of 90 degrees at most, and
             :attr:`DxfPolyline.arcs` gives the centre of each one (see the
             module's docstring). By default they are flattened, as always.
-
-        curves_as_arcs: with ``keep_arcs``, give an ``ELLIPSE`` and a
-            ``SPLINE`` as the arcs that follow them, in ``arcs`` like the
-            rest (v0.2.42).
+        ellipses: read the ``ELLIPSE`` entities too, flattened (v0.2.42). By
+            default they are counted in ``skipped``, as always.
+        curves_as_arcs: with ``keep_arcs``, give a ``SPLINE`` and an
+            ``ELLIPSE`` as the arcs that follow them, in ``arcs`` like the
+            rest (v0.2.42). It reads the ellipses whatever ``ellipses`` says.
 
     Raises:
         ValueError: if ``curves_as_arcs`` is asked for without ``keep_arcs``.
@@ -797,7 +800,7 @@ def read_dxf(path, unit: str = "m", segments_per_circle: int = 64,
                     tol, segments=max(4, int(segments_per_circle) // 8))]
                 _add(layer_name, etype, pts, bool(e.closed), handle)
 
-            elif etype == "ELLIPSE":
+            elif etype == "ELLIPSE" and (ellipses or curves_as_arcs):
                 at, start, span = _ellipse_curve(e)
                 whole = span == math.tau
                 if curves_as_arcs:
