@@ -76,6 +76,37 @@ FINAL = (DONE, FAILED, CANCELLED, CRASHED)
 #: The file a cooperative stop is asked with.
 STOP_FILE = "stop"
 
+#: What the child of a job is started with, after the interpreter (or the
+#: frozen program) and before the job's folder.
+CHILD_ARGS = ("-m", "ogr_core.api.jobs.worker")
+
+
+def freeze_support(argv: Optional[Sequence[str]] = None) -> None:
+    """Let a FROZEN program be the child of its own jobs and pools: call it
+    first thing in the program's entry point (v0.2.42, asked by OGR FEM2D).
+
+    A job's child is started as ``<sys.executable> -m
+    ogr_core.api.jobs.worker <folder>``. In a frozen program
+    ``sys.executable`` is the program itself, which has no ``-m``: it would
+    open a second window and the job would never end. Started that way,
+    this runs the job and ends the process; in any other start it returns,
+    and the program goes on.
+
+    It calls ``multiprocessing.freeze_support()`` first, because a job's
+    child may open a pool and its workers are the executable again: one call
+    covers both. In a program that is not frozen it does nothing, the ``-m``
+    there being the interpreter's.
+
+    ``argv`` is ``sys.argv`` unless given."""
+    if not getattr(sys, "frozen", False):
+        return
+    import multiprocessing
+    multiprocessing.freeze_support()
+    argv = list(sys.argv if argv is None else argv)
+    if tuple(argv[1:3]) == CHILD_ARGS:
+        from . import worker
+        raise SystemExit(worker.main(argv[3:]))
+
 
 class JobCancelled(Exception):
     """Raised by a target that stopped because ``should_stop()`` said so:
@@ -378,8 +409,8 @@ class JobManager:
         err = open(folder / "stderr.log", "wb")
         try:
             return subprocess.Popen(
-                [sys.executable, "-m", "ogr_core.api.jobs.worker",
-                 str(folder)], stderr=err, **kwargs)
+                [sys.executable, *CHILD_ARGS, str(folder)],
+                stderr=err, **kwargs)
         finally:
             err.close()
 
