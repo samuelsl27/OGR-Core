@@ -42,75 +42,29 @@ of the CI imports ``test_license_v10`` on a bare Python.
 """
 from __future__ import annotations
 
-import os
 import shutil
 import tempfile
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
 
-#: Hidden folders that hold code of this project, as paths from the root:
-#: the tests that read every source enter them.
-HIDDEN_WITH_CODE = (".github",)
-
-#: Hidden folders that may hold Python files and are not sources of this
-#: project, each with why. Nothing under them is read.
-HIDDEN_NOT_OURS = {
-    ".git": "git's own folder, or a worktree's: no source of the project",
-    ".venv": "an environment made inside the tree, as the programs of the "
-             "suite have: other projects' packages, under their licences",
-}
-
-
-def _is_hidden(name: str) -> bool:
-    return name.startswith(".")
+# v0.2.42 -- the walk lives in the core, for the programs' own census
+from ogr_core.testing.sources import (  # noqa: E402
+    HIDDEN_NOT_OURS,
+    HIDDEN_WITH_CODE,
+)
+from ogr_core.testing.sources import python_files as _python_files
+from ogr_core.testing.sources import undecided as _undecided
 
 
 def python_files(root: Path = _ROOT, with_code=HIDDEN_WITH_CODE) -> list:
-    """Every ``.py`` of the project under ``root``, sorted: all of them,
-    except what is in a ``__pycache__`` or under a hidden folder that
-    ``with_code`` does not name (by its path from ``root``)."""
-    root = Path(root)
-    out = []
-    for folder, dirs, files in os.walk(root):
-        here = Path(folder)
-        rel = here.relative_to(root)
-        dirs[:] = sorted(
-            d for d in dirs if d != "__pycache__"
-            and (not _is_hidden(d) or (rel / d).as_posix() in with_code))
-        out.extend(here / f for f in files if f.endswith(".py"))
-    return sorted(out)
-
-
-def _holds_python(folder: Path) -> bool:
-    for _, dirs, files in os.walk(folder):
-        dirs[:] = [d for d in dirs if d != "__pycache__"]
-        if any(f.endswith(".py") for f in files):
-            return True
-    return False
+    """The files of this repository, unless another ``root`` is given."""
+    return _python_files(root, with_code)
 
 
 def undecided(root: Path = _ROOT, with_code=HIDDEN_WITH_CODE,
               not_ours=HIDDEN_NOT_OURS) -> list:
-    """The hidden folders under ``root`` that hold a ``.py`` and are in
-    neither list, as paths from ``root``."""
-    root = Path(root)
-    out = []
-    for folder, dirs, _ in os.walk(root):
-        here = Path(folder)
-        rel = here.relative_to(root)
-        enter = []
-        for d in sorted(dirs):
-            path = (rel / d).as_posix()
-            if d == "__pycache__" or path in not_ours:
-                continue
-            if _is_hidden(d) and path not in with_code:
-                if _holds_python(here / d):
-                    out.append(path)
-                continue
-            enter.append(d)
-        dirs[:] = enter
-    return sorted(out)
+    return _undecided(root, with_code, not_ours)
 
 
 _SCRIPT = _ROOT / ".github" / "scripts" / "program_suite.py"
@@ -243,6 +197,25 @@ class TestWhatIsLeftUndecided:
         try:
             assert ".venv" in undecided(root, not_ours={})
             assert ".git" in undecided(root, not_ours={})
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
+class TestForAProgram:
+    """v0.2.42 -- what a program needs besides: a folder of its own that a
+    build fills, left out of both."""
+
+    def test_a_skipped_folder(self):
+        root = _tree({**_INVENTED, "rust/target/out/gen.py": "",
+                      "rust/target/.fp/x.py": "", "rust/a.py": _HEADER})
+        try:
+            assert "rust/target/.fp" in undecided(root)
+            assert "rust/target/.fp" not in _undecided(
+                root, skip=("rust/target",))
+            names = [p.relative_to(root).as_posix() for p in _python_files(
+                root, skip=("rust/target",))]
+            assert "rust/a.py" in names
+            assert not any("target" in n for n in names)
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
