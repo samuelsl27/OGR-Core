@@ -21,5 +21,5 @@ from.
 
 Author: Samuel Sáez López
 """
-__version__ = "0.2.42.dev0"
+__version__ = "0.2.42"
 __author__ = "Samuel Sáez López"

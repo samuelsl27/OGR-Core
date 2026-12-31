@@ -290,7 +290,8 @@ def allows_seepage_face(bc_type) -> bool:
 
 
 def assign_to_nodes(bcs, mesh, ids, bc_type, value: float = 0.0,
-                    seepage_face: bool = False) -> int:
+                    seepage_face: bool = False, *,
+                    vertical: bool = False) -> int:
     """Assign ``bc_type`` to the boundary nodes ``ids``; returns how many
     nodes (or, for infiltration, segments) were set.
 
@@ -298,9 +299,14 @@ def assign_to_nodes(bcs, mesh, ids, bc_type, value: float = 0.0,
     whose two ends are in ``ids`` (consecutive nodes by (x, y) when the
     mesh reports none). v0.1.200 — an edge already carrying infiltration is
     replaced, not added to: assigning twice used to double the flux.
+
+    ``vertical`` (v0.2.42) gives the infiltration per unit of horizontal
+    length (``SegmentBC.vertical``); with any other condition it is refused.
     """
     from .seepage import BCType
 
+    if vertical and bc_type != BCType.INFILTRATION:
+        raise ValueError("vertical is for an infiltration")
     ids = set(ids)
     value = float(value) if needs_value(bc_type) else 0.0
     face = bool(seepage_face) and allows_seepage_face(bc_type)
@@ -315,7 +321,7 @@ def assign_to_nodes(bcs, mesh, ids, bc_type, value: float = 0.0,
         bcs.segments = [s for s in bcs.segments
                         if frozenset((s.node_a, s.node_b)) not in keys]
         for a, b in sorted(edges):
-            bcs.add_segment(a, b, value, face)
+            bcs.add_segment(a, b, value, face, vertical=vertical)
         return len(edges)
     for nid in sorted(ids):
         bcs.add_node(nid, bc_type, value, face)
@@ -323,13 +329,62 @@ def assign_to_nodes(bcs, mesh, ids, bc_type, value: float = 0.0,
 
 
 def assign_side(bcs, mesh, side: str, bc_type, value: float = 0.0,
-                seepage_face: bool = False) -> int:
+                seepage_face: bool = False, *,
+                vertical: bool = False) -> int:
     """Assign ``bc_type`` to one of :data:`SIDES` (see
     :func:`assign_to_nodes`)."""
     if side not in SIDES:
         raise ValueError(f"side is one of {SIDES}, not {side!r}.")
     return assign_to_nodes(bcs, mesh, boundary_sides(mesh)[side], bc_type,
-                           value, seepage_face)
+                           value, seepage_face, vertical=vertical)
+
+
+def assign_total_head_along(bcs, mesh, points, heads,
+                            tol: Optional[float] = None) -> list[int]:
+    """Prescribe a total head that varies along a line (v0.2.42, asked by OGR
+    FEM2D): ``heads[k]`` at ``points[k]``, straight between them by the
+    length of the line, on the boundary nodes that lie on it
+    (:func:`nodes_along`). Along the sides of the mesh the head is then that
+    straight line exactly, the elements being linear. Returns the nodes."""
+    from .seepage import BCType
+    if len(heads) != len(points):
+        raise ValueError(f"{len(heads)} heads for {len(points)} points")
+    ids = nodes_along(mesh, points, tol)
+    for nid in ids:
+        bcs.add_node(nid, BCType.TOTAL_HEAD, value_along(
+            points, heads, mesh.nodes[nid].x, mesh.nodes[nid].y))
+    return ids
+
+
+def assign_pore_pressure(bcs, mesh, ids, u: float, gamma_w: float) -> int:
+    """Prescribe the pore pressure ``u`` (kPa) at the boundary nodes ``ids``,
+    as the pressure head u/gamma_w (v0.2.42, asked by OGR FEM2D).
+    ``gamma_w`` is the solver's, whose pore pressure there is then ``u``.
+    Returns how many nodes were set."""
+    from .seepage import BCType
+    if not (math.isfinite(gamma_w) and gamma_w > 0.0):
+        raise ValueError(f"gamma_w is {gamma_w!r}: it must be above zero")
+    return assign_to_nodes(bcs, mesh, ids, BCType.PRESSURE_HEAD, u / gamma_w)
+
+
+def value_along(points, values, x: float, y: float) -> float:
+    """The value at the point of the polyline ``points`` nearest to (x, y),
+    ``values`` being those of its vertices, straight between them
+    (v0.2.42)."""
+    if len(points) == 1:
+        return float(values[0])
+    best = None
+    for k, ((x0, y0), (x1, y1)) in enumerate(zip(points, points[1:])):
+        dx, dy = x1 - x0, y1 - y0
+        L2 = dx * dx + dy * dy
+        t = 0.0 if L2 <= 0 else max(0.0, min(1.0, (
+            (x - x0) * dx + (y - y0) * dy) / L2))
+        d = math.hypot(x - (x0 + t * dx), y - (y0 + t * dy))
+        if best is None or d < best[0]:
+            best = (d, k, t)
+    _d, k, t = best
+    a, b = float(values[k]), float(values[k + 1])
+    return b if t == 1.0 else a + (b - a) * t
 
 
 def nodes_along(mesh, points, tol: Optional[float] = None) -> list[int]:
