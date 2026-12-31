@@ -67,3 +67,14 @@ def peak_around(nbytes: int):
     held = float(block.sum())
     del block
     return before, peak_memory(), held
+
+
+def spin_and_mark(limit_s: float, mark: str):
+    """:func:`spin`, leaving the file ``mark`` once it runs (v0.2.42)."""
+    with open(mark, "w", encoding="ascii"):
+        pass
+    return spin(limit_s)
+
+
+def fail():
+    raise KeyError("a task that fails")

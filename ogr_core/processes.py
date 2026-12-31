@@ -371,7 +371,9 @@ def peak_memory() -> Optional[int]:
 
 
 def workers_for_memory(workers, per_worker_bytes, reserve=0.2,
-                       available: Optional[int] = None) -> int:
+                       available: Optional[int] = None, *,
+                       alive: int = 0,
+                       unknown: Optional[int] = None) -> int:
     """``workers`` (what :func:`workers_for_share` gives) cut to as many as
     fit in the free memory, each taking ``per_worker_bytes``, once a share
     ``reserve`` of that memory is kept back. Never below one.
@@ -380,6 +382,14 @@ def workers_for_memory(workers, per_worker_bytes, reserve=0.2,
       :func:`available_memory`. When it cannot be known (None, or not a
       finite number), ``workers`` is returned as it came: a count that
       cannot be checked is not cut.
+    * ``unknown`` (v0.2.42), when given, is the most processes to run with
+      in that case, instead of all of them.
+    * ``alive`` (v0.2.42) is how many workers of the pool are up already
+      while the free memory is asked: they hold ``per_worker_bytes`` each,
+      which is theirs and not free, and it is counted back in. With the
+      count first asked for as ``workers``, a pool that was cut grows again
+      once there is room: ``pool_scope.borrow`` of a larger count makes the
+      larger pool. Without it a live pool is counted twice, against itself.
     * A ``per_worker_bytes`` that is not a finite number above zero cuts
       nothing either (the program has not measured a task yet).
     * ``reserve`` is clamped to 0–1; one that is not a finite number reads
@@ -408,9 +418,11 @@ def workers_for_memory(workers, per_worker_bytes, reserve=0.2,
     try:
         free = float(free)
     except (TypeError, ValueError):
-        return count
+        free = math.nan
     if not math.isfinite(free):
-        return count
+        return count if unknown is None else min(count, max(1, int(unknown)))
+    if alive > 0:
+        free = max(0.0, free) + int(alive) * per
     fit = int(max(0.0, free) * (1.0 - keep) // per)
     return max(1, min(count, fit))
 
@@ -423,18 +435,113 @@ def workers_for_memory(workers, per_worker_bytes, reserve=0.2,
 #: calculation that stays in one process) runs exactly as before.
 _stop = None
 
+#: In a pool's worker, the flags of its pool's tasks (one byte each, shared
+#: with the parent), and the place of the one it is running; None and None
+#: in every other process (v0.2.42).
+_flags = None
+_place = None
 
-def _install_stop(event) -> None:
+#: How many tasks of one pool can be stoppable by themselves at once, queued
+#: or running (:func:`submit_task`).
+TASK_PLACES = 4096
+
+
+def _install_stop(event, flags=None) -> None:
     """The initializer of a :func:`stoppable_pool`: runs once in each
     worker process, as it starts."""
-    global _stop
+    global _stop, _flags
     _stop = event
+    _flags = flags
 
 
 def stop_requested() -> bool:
-    """In a pool's worker, whether its pool's event is set; False in every
-    other process."""
+    """In a pool's worker, whether its pool's event is set or the task it is
+    running was stopped by itself (:func:`stop_task`); False in every other
+    process."""
+    if _place is not None and _flags[_place]:
+        return True
     return _stop is not None and _stop.is_set()
+
+
+def _run_task(place, fn, args, kwargs):
+    """What a worker runs for :func:`submit_task`: ``fn``, with the place of
+    its flag known while it runs."""
+    global _place
+    _place = place
+    try:
+        return fn(*args, **kwargs)
+    finally:
+        _place = None
+
+
+def submit_task(pool, fn, /, *args, **kwargs):
+    """``pool.submit(fn, ...)`` of a task that :func:`stop_task` can stop by
+    itself, without its pool (v0.2.42, asked by OGR FEM2D). ``pool`` is one
+    of :func:`stoppable_pool`, or a scope's. The task sees the stop where it
+    sees its pool's: ``stop_requested()`` and ``stop_check()``.
+
+    A pool with :data:`TASK_PLACES` such tasks not yet done raises
+    ``RuntimeError``."""
+    places = getattr(pool, "_ogr_places", None)
+    if places is None:
+        raise ValueError("submit_task needs a pool of stoppable_pool")
+    try:
+        place = places.free.pop()
+    except IndexError:
+        raise RuntimeError(f"more than {TASK_PLACES} stoppable tasks in one "
+                           f"pool at once") from None
+    places.flags[place] = 0
+    try:
+        future = pool.submit(_run_task, place, fn, args, kwargs)
+    except BaseException:
+        places.free.append(place)
+        raise
+    places.taken[future] = place
+    future._ogr_places = places
+    future.add_done_callback(places.give_back)
+    return future
+
+
+def stop_task(future) -> bool:
+    """Stop one task of :func:`submit_task`: a queued one is cancelled, and
+    a running one finds ``stop_requested()`` true at its next stop point; the
+    other tasks of its pool go on. True if there was something to stop,
+    False for a task already done. What a stopped task gives is its own
+    affair: what it returns, or the :class:`BatchStopped` it raises."""
+    if future.cancel():
+        return True
+    places = getattr(future, "_ogr_places", None)
+    if places is None:
+        raise ValueError("stop_task needs a task of submit_task")
+    return places.stop(future)
+
+
+class _Places:
+    """The flags of a pool's stoppable tasks, in the parent: a place is
+    taken when a task is submitted and given back when it is done, so the
+    worker that read its flag has ended the task before another takes it.
+    The lock is for the pool's own thread, which is the one that says a task
+    is done."""
+
+    def __init__(self, flags) -> None:
+        self.flags = flags
+        self.free = list(range(len(flags)))
+        self.taken: dict = {}
+        self.lock = threading.Lock()
+
+    def give_back(self, future) -> None:
+        with self.lock:
+            place = self.taken.pop(future, None)
+            if place is not None:
+                self.free.append(place)
+
+    def stop(self, future) -> bool:
+        with self.lock:
+            place = self.taken.get(future)
+            if place is None or future.done():
+                return False
+            self.flags[place] = 1
+            return True
 
 
 def stop_check() -> None:
@@ -460,9 +567,11 @@ def stoppable_pool(workers: int):
     # doubles of the pool written with its old signature (Slip2D v0.1.472).
     context = pool_context()
     stop = (context or multiprocessing).Event()
+    flags = (context or multiprocessing).Array("b", TASK_PLACES, lock=False)
     extra = {} if context is None else {"mp_context": context}
     pool = ProcessPoolExecutor(max_workers=workers, initializer=_install_stop,
-                               initargs=(stop,), **extra)
+                               initargs=(stop, flags), **extra)
+    pool._ogr_places = _Places(flags)            # submit_task's
     return pool, stop
 
 
