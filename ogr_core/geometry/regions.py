@@ -168,6 +168,7 @@ def build_regions(
     tolerance: float = 1e-6,
     welds: Optional[list] = None,
     extensions: Optional[list] = None,
+    drawn_vertices: bool = False,
 ) -> List[MaterialRegion]:
     """Compute the planar subdivision of ``external`` by the
     ``material_boundaries``.
@@ -195,15 +196,71 @@ def build_regions(
     crosses itself so that it is several polygons and not one gives no
     regions: an empty list, like an External with no area. It raised an
     ``AttributeError``. ``cleanup.self_contact`` says where it touches.
+
+    OGR Core 0.2.42 (asked by OGR FEM2D) -- ``drawn_vertices=True`` gives the
+    vertices of the regions that are vertices of the drawing the drawing's
+    own coordinates, to the bit. The shapely builder rounds every node to a
+    grid of 1e-8 of the model's diagonal, which is what makes two boundaries
+    that nearly meet share a node, and leaves them moved by up to that much.
+    The regions are the same; the nodes the builder adds, where two
+    boundaries cross, are still on the grid. False, the default, is what it
+    always gave. The pure builder does not round.
     """
     if external.btype != BoundaryType.EXTERNAL or not external.polyline.closed:
         return []
 
     if regions_available():
-        return _build_regions_shapely(external, material_boundaries,
-                                      tolerance, welds=welds,
-                                      extensions=extensions)
+        regions = _build_regions_shapely(external, material_boundaries,
+                                         tolerance, welds=welds,
+                                         extensions=extensions)
+        if drawn_vertices:
+            _take_drawn_vertices(regions, [external, *material_boundaries])
+        return regions
     return _build_regions_pure(external, material_boundaries, tolerance)
+
+
+def _rounding_grid(diag: float) -> float:
+    """The grid the shapely builder rounds the nodes to."""
+    return max(diag * 1e-8, 1e-12)
+
+
+def _take_drawn_vertices(regions, boundaries) -> None:
+    """Put the drawing's own coordinates in the vertices of ``regions`` that
+    are the rounding of a vertex of ``boundaries``, in place (0.2.42).
+
+    A node moves by up to half a grid step in x and in y. Each drawn vertex
+    goes to its NEAREST node and no node takes two, so two nodes never
+    become one; and a node shared by several regions, the same floats in all
+    of them, gets the same ones in all of them."""
+    drawn = list(dict.fromkeys(
+        (v.x, v.y) for b in boundaries for v in b.polyline.vertices))
+    rings = [ring for r in regions for ring in (r.polygon, *r.holes)]
+    nodes = {(v.x, v.y) for ring in rings for v in ring.vertices}
+    if not drawn or not nodes:
+        return
+    ext = [(v.x, v.y) for v in boundaries[0].polyline.vertices]
+    xs, ys = [p[0] for p in ext], [p[1] for p in ext]
+    grid = _rounding_grid(math.hypot(max(xs) - min(xs), max(ys) - min(ys)))
+    reach = 0.75 * grid                     # sqrt(2)/2 and the float's own
+    cells: dict = {}
+    for p in nodes:
+        cells.setdefault((math.floor(p[0] / grid), math.floor(p[1] / grid)),
+                         []).append(p)
+    pairs = []
+    for k, d in enumerate(drawn):
+        i, j = math.floor(d[0] / grid), math.floor(d[1] / grid)
+        near = [(math.dist(d, p), k, p) for a in (i - 1, i, i + 1)
+                for b in (j - 1, j, j + 1) for p in cells.get((a, b), ())]
+        near = [n for n in near if n[0] <= reach]
+        if near:
+            pairs.append(min(near))
+    given: dict = {}
+    for _dist, k, p in sorted(pairs):
+        given.setdefault(p, drawn[k])
+    for ring in rings:
+        ring.vertices[:] = [
+            Vertex(*given[(v.x, v.y)]) if (v.x, v.y) in given else v
+            for v in ring.vertices]
 
 
 @dataclass(frozen=True)
@@ -715,7 +772,7 @@ def _build_regions_shapely(
     except Exception:  # noqa: BLE001
         ext_boundary = LineString(list(ext_poly.exterior.coords))
     all_lines = [ext_boundary] + cut_lines
-    grid_size = max(diag * 1e-8, 1e-12)
+    grid_size = _rounding_grid(diag)
     try:
         from shapely import set_precision  # type: ignore[import-not-found]
         merged = unary_union(all_lines)
