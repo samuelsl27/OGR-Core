@@ -74,7 +74,7 @@ import math
 import struct
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional
+from typing import Callable, Optional
 
 from ogr_core.hydraulic.hydraulic_properties import HydraulicProperties
 from ogr_core.messages import as_nested
@@ -267,7 +267,8 @@ class SeepageSolver:
     def __init__(self, mesh, materials: Optional[dict] = None,
                  gamma_w: float = 9.81,
                  default_props: Optional[HydraulicProperties] = None,
-                 axisymmetric: bool = False) -> None:
+                 axisymmetric: bool = False,
+                 conductivity_factor: Optional[list] = None) -> None:
         """
         Args:
             mesh: an ``ogr_core.fem.Mesh``.
@@ -279,6 +280,13 @@ class SeepageSolver:
                 every flow per radian (v0.2.24; the module's docstring).
                 False, the default, is the plane solve per metre, the
                 arithmetic it always was.
+            conductivity_factor: a number above zero per element (by its
+                ``id``, as ``kr``) that multiplies its conductivity whatever
+                its head is, on top of the relative permeability of its
+                material: pores blocked by ice, for one (v0.2.42). It does
+                not touch the storage. The ``kr`` of a result is the product
+                of the two, so its velocities can be rebuilt from it. None:
+                no factor.
         """
         self.mesh = mesh
         self.materials = materials or {}
@@ -287,6 +295,26 @@ class SeepageSolver:
         self._degenerate: Optional[int] = None
         self._unmapped: Optional[int] = None
         self._axisymmetric = bool(axisymmetric)
+        self.conductivity_factor = conductivity_factor
+
+    @property
+    def conductivity_factor(self) -> Optional[list]:
+        """The factor of each element's conductivity, or None (v0.2.42)."""
+        return self._factor
+
+    @conductivity_factor.setter
+    def conductivity_factor(self, values) -> None:
+        if values is not None:
+            values = [float(v) for v in values]
+            if len(values) != len(self.mesh.elements):
+                raise ValueError(
+                    f"conductivity_factor needs one number per element: "
+                    f"{len(values)} for {len(self.mesh.elements)}")
+            for k, v in enumerate(values):
+                if not (math.isfinite(v) and v > 0.0):
+                    raise ValueError(f"the conductivity_factor of element "
+                                     f"{k} is {v!r}: it must be above zero")
+        self._factor = values
 
     @property
     def axisymmetric(self) -> bool:
@@ -420,7 +448,8 @@ class SeepageSolver:
         # axisymmetric (v0.2.24), the integral of N_i q r ds over the side
         for s in bcs.segments:
             na, nb = self.mesh.nodes[s.node_a], self.mesh.nodes[s.node_b]
-            L = math.hypot(nb.x - na.x, nb.y - na.y)
+            L = (abs(nb.x - na.x) if s.vertical          # v0.2.42
+                 else math.hypot(nb.x - na.x, nb.y - na.y))
             if self._axisymmetric:
                 sixth = s.q * L / 6.0
                 q[s.node_a] += sixth * (2.0 * na.x + nb.x)
@@ -524,7 +553,9 @@ class SeepageSolver:
         ``kr`` optionally scales each element's conductivity (used by the
         unsaturated Picard iteration); ``extra_dirichlet`` adds prescribed
         heads on top of the boundary conditions (used by the seepage-face
-        switching, which converts Unknown nodes into P = 0 nodes).
+        switching, which converts Unknown nodes into P = 0 nodes). A ``kr``
+        given is the whole of it: ``conductivity_factor`` is used when there
+        is none (v0.2.42).
 
         v0.1.392 (V13 of the compute audit) -- ``fluxes=False`` leaves the
         element velocities and gradients empty, for an internal caller that
@@ -559,6 +590,8 @@ class SeepageSolver:
             res.notes["error"] = M.seepage_note(M.NO_DIRICHLET)
             return res
 
+        if kr is None and self._factor is not None:             # v0.2.42
+            kr = self._factor
         rows, cols, vals, q = self.assemble(bcs, kr)
         rows0, cols0, vals0 = list(rows), list(cols), list(vals)
         q0 = list(q)
@@ -697,6 +730,11 @@ class SeepageSolver:
         Axisymmetric (v0.2.24): the integral of (v.n) r ds, per radian,
         with r the x of each sample; the mid-point rule is exact for it
         too, r being linear along the section.
+
+        v0.2.42 -- it does NOT conserve the water: the velocity of a T3
+        solution is not continuous across its sides, and where the free
+        surface cuts a triangle two sections of the same flow can differ by
+        10 % (measured by OGR FEM2D). :meth:`discharge_across` conserves it.
         """
         if not result.ok:
             return float("nan")
@@ -720,6 +758,85 @@ class SeepageSolver:
             else:
                 total += (vx * nx + vy * ny) * ds
         return total
+
+    def discharge_across(self, result: SeepageResult,
+                         x0: float, y0: float,
+                         x1: float, y1: float) -> float:
+        """The water that crosses a straight section per unit time, balanced
+        as the solution is (v0.2.42, asked by OGR FEM2D); its sign and its
+        units are those of :meth:`flux_through_segment`.
+
+        Let phi be the finite-element function that is 1 at the nodes to the
+        left of the section, looking from its first point to its second, 1/2
+        at those on it and 0 at the others. The discharge is
+
+            Q = sum_e v_e . grad(phi) A_e        (r_c A_e axisymmetric)
+
+        over the elements the section cuts. For each of them it is the flow
+        its own equations take from its nodes on the right to those on the
+        left, so the sum over the nodes of one side is their balance: for a
+        section from boundary to boundary, Q is what the conditions and the
+        storage of either side say it is, to the round-off of the solve, and
+        two sections with nothing between them give the same Q. That is the
+        consistent flux of the Galerkin method (Hughes, Engel, Mazzei and
+        Larson 2000, *J. Comput. Phys.* 163, 467-488).
+
+        The balance is that of whole elements: the section stands for the
+        band of elements it cuts, and one that ends INSIDE the domain counts
+        its last ones whole. Draw it from boundary to boundary. Where an end
+        is on a boundary the water crosses, that water is known by node and
+        not along the side: end the section at a node, or the result may be
+        off by the water of part of that side. On an impermeable end there is
+        nothing to be off by. A section drawn along the boundary itself gives
+        the water that crosses it.
+        """
+        if not result.ok:
+            return float("nan")
+        L = math.hypot(x1 - x0, y1 - y0)
+        if L < 1e-12:
+            return 0.0
+        ux, uy = (x1 - x0) / L, (y1 - y0) / L
+        nodes = self.mesh.nodes
+        xs, ys = [nd.x for nd in nodes], [nd.y for nd in nodes]
+        tol = 1e-9 * math.hypot(max(xs) - min(xs), max(ys) - min(ys))
+        side = [ux * (nd.y - y0) - uy * (nd.x - x0) for nd in nodes]
+        along = [ux * (nd.x - x0) + uy * (nd.y - y0) for nd in nodes]
+        cut = []
+        for e in self.mesh.elements:
+            if (all(side[i] > tol for i in e.nodes)
+                    or all(side[i] < -tol for i in e.nodes)):
+                continue
+            # where the line cuts the element, along the section
+            cuts = [along[i] for i in e.nodes if abs(side[i]) <= tol]
+            for a, b in ((0, 1), (1, 2), (2, 0)):
+                i, j = e.nodes[a], e.nodes[b]
+                if min(side[i], side[j]) < -tol and max(
+                        side[i], side[j]) > tol:
+                    t = side[i] / (side[i] - side[j])
+                    cuts.append(along[i] + t * (along[j] - along[i]))
+            if max(cuts) < -tol or min(cuts) > L + tol:
+                continue
+            cut.append(e)
+        # a section with the ground on one side only is on the boundary: its
+        # own nodes are then the other side
+        ends = {side[i] > 0.0 for e in cut for i in e.nodes
+                if abs(side[i]) > tol}
+        on_it = 0.5 if len(ends) == 2 else 0.0 if True in ends else 1.0
+        parts = []
+        for e in cut:
+            phi = [1.0 if side[i] > tol else 0.0 if side[i] < -tol else on_it
+                   for i in e.nodes]
+            g = e.shape_gradients(self.mesh)
+            if g is None:
+                continue
+            dNdx, dNdy, area = g
+            if self._axisymmetric:
+                area = _centroid_radius(self.mesh, e) * area
+            vx, vy = result.velocity[e.id]
+            parts.append(area * (
+                vx * sum(d * f for d, f in zip(dNdx, phi))
+                + vy * sum(d * f for d, f in zip(dNdy, phi))))
+        return math.fsum(parts)
 
 
 # ======================================================================
@@ -1019,6 +1136,9 @@ class _NewtonSystem:
             if solver.axisymmetric:
                 # v0.2.24: the weight of ``SeepageSolver.assemble``
                 area = _centroid_radius(mesh, e) * area
+            if solver.conductivity_factor is not None:
+                # v0.2.42: in K0 and not in kr, which is raised to t
+                area = area * solver.conductivity_factor[e.id]
             kxx, kyy, kxy = solver.props_for(e).conductivity_tensor()
             ke = [[area * (dNdx[i] * (kxx * dNdx[j] + kxy * dNdy[j])
                            + dNdy[i] * (kxy * dNdx[j] + kyy * dNdy[j]))
@@ -1410,8 +1530,10 @@ class UnsaturatedSeepageSolver(SeepageSolver):
         return not any(s.q for s in bcs.segments)
 
     # ------------------------------------------------------------------
-    def _element_kr(self, H: list) -> list:
-        """Relative permeability per element from the current heads.
+    def _element_kr(self, H: list, power: float = 1.0) -> list:
+        """Relative permeability per element from the current heads, times
+        its ``conductivity_factor`` if there is one (v0.2.42); ``power``
+        raises the first and not the second.
 
         The element suction is taken from the mean nodal pressure head,
         which for a T3 (linear P) is the value at the centroid — the
@@ -1428,6 +1550,11 @@ class UnsaturatedSeepageSolver(SeepageSolver):
             # or kPa). This passed -p_mean, metres, to all of them.
             kr.append(self.props_for(e).kr_at_pressure_head(
                 p_mean, self.gamma_w))
+        if power != 1.0:
+            kr = [k ** power for k in kr]
+        if self._factor is not None:
+            kr = [k * self._factor[e.id]
+                  for k, e in zip(kr, self.mesh.elements)]
         return kr
 
     # ------------------------------------------------------------------
@@ -1766,9 +1893,7 @@ class UnsaturatedSeepageSolver(SeepageSolver):
         held at P = 0. ``power`` raises every relative permeability to
         that power, the continuation parameter of ``_continuation_newton``
         (1 is the problem itself)."""
-        kr = self._element_kr(list(H))
-        if power != 1.0:
-            kr = [k ** power for k in kr]
+        kr = self._element_kr(list(H), power)
         extra = {nid: self.mesh.nodes[nid].y for nid in active}
         return SeepageSolver.solve(self, bcs, kr=kr, extra_dirichlet=extra)
 
@@ -2961,7 +3086,8 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
     # ------------------------------------------------------------------
     def solve_transient(self, stages: list, initial_head: Optional[list] = None,
                         initial_bcs: Optional[SeepageBoundaryConditions] = None,
-                        *, start_time: float = 0.0) -> list:
+                        *, start_time: float = 0.0,
+                        on_step: Optional[Callable] = None) -> list:
         """Run a staged transient analysis.
 
         ``stages`` is a list of :class:`TransientStage` with increasing
@@ -3018,6 +3144,16 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
         A table that is missing, is not one, or does not cover the stages
         that follow it is refused before anything is solved: one result, with
         its reason in ``notes["error"]``.
+
+        The states between two stages (v0.2.42)
+        ---------------------------------------
+        ``on_step(stage, time, result)``, when given, is called after every
+        time step with the index of its stage, the time it ends at and its
+        :class:`SeepageResult`: its heads, its velocities and its ``kr``,
+        whose ``converged`` and notes are the step's. What to keep of them is
+        the caller's; the last one of a stage is the object the stage
+        returns, which gets its notes afterwards. The solution is the same
+        with it or without it.
         """
         self.initial_result = None
         if not stages:
@@ -3129,6 +3265,13 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
                 iters += it
                 all_ok = all_ok and ok
                 advanced = True
+                if on_step is not None and last is not None:     # v0.2.42
+                    self._with_fluxes(last)
+                    last.converged = ok
+                    last.iterations = it
+                    last.seepage_nodes = sorted(active)
+                    on_step(k, stage.time if i == nsteps - 1
+                            else t_prev + (i + 1) * dt, last)
             self._with_fluxes(last)
             if last is None:
                 last = SeepageResult()
@@ -3212,7 +3355,9 @@ class TransientSeepageSolver(UnsaturatedSeepageSolver):
         for e in self.mesh.elements:
             p = self.props_for(e)
             # v0.1.275 (D271): the Ks the material is computed with
-            k_max = max(k_max, p.saturated_k())
+            k_max = max(k_max, p.saturated_k()
+                        * (1.0 if self._factor is None
+                           else self._factor[e.id]))
             c_min = min(c_min, max(p.storage_at(-1.0), 1e-9))
         # characteristic diffusion time over one element
         t_elem = c_min * h * h / max(k_max, 1e-30)

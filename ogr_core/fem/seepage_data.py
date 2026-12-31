@@ -168,19 +168,28 @@ class SegmentBC:
     """Infiltration applied over a boundary segment (flux per unit
     length). Distributed to the two end nodes as q*L/2 each, which is the
     exact consistent load vector for a linear element. ``table`` as in
-    :class:`NodeBC` (v0.2.41)."""
+    :class:`NodeBC` (v0.2.41).
+
+    ``vertical`` (v0.2.42): ``q`` is per unit of HORIZONTAL length, as a rain
+    is measured, and not per unit of the side's own: a side takes q times its
+    horizontal projection, so a steep one takes less and a vertical one
+    nothing. It is for sides that face the sky; which way a side faces is not
+    looked at."""
 
     node_a: int
     node_b: int
     q: float = 0.0
     seepage_face: bool = False
     table: str = ""
+    vertical: bool = False
 
     def to_dict(self) -> dict:
         d = {"node_a": self.node_a, "node_b": self.node_b, "q": self.q,
              "seepage_face": self.seepage_face}
         if self.table:
             d["table"] = self.table
+        if self.vertical:                                # v0.2.42
+            d["vertical"] = True
         return d
 
     @classmethod
@@ -188,7 +197,8 @@ class SegmentBC:
         return cls(int(d["node_a"]), int(d["node_b"]),
                    float(d.get("q", 0.0)),
                    bool(d.get("seepage_face", False)),
-                   str(d.get("table") or ""))
+                   str(d.get("table") or ""),
+                   bool(d.get("vertical", False)))
 
 
 @dataclass
@@ -213,8 +223,10 @@ class SeepageBoundaryConditions:
                                  table, reservoir))
 
     def add_segment(self, a: int, b: int, q: float,
-                    seepage_face: bool = False, *, table: str = "") -> None:
-        self.segments.append(SegmentBC(a, b, q, seepage_face, table))
+                    seepage_face: bool = False, *, table: str = "",
+                    vertical: bool = False) -> None:
+        self.segments.append(SegmentBC(a, b, q, seepage_face, table,
+                                       vertical))
 
     def of_type(self, bc_type: BCType) -> list[NodeBC]:
         return [b for b in self.nodes if b.bc_type == bc_type]
