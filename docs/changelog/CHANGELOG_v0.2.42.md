@@ -116,7 +116,7 @@ Nada para subir la fijación.
   verdad.
 - **Los tests distinguen**: 22 reglas rotas a propósito, una a una; cada una hace fallar al menos un caso.
 - **La suite de este repositorio**, sobre `bbb6058` y con `--jobs 6`: 1801 de 1801, sin fugas.
-- **La suite entera de OGR Slip2D** (`048a583c`, 0.1.646, que fija la v0.2.41 y aún no estaba en GitHub; copia limpia,
+- **La suite entera de OGR Slip2D** (`048a583c`, 0.1.646, que fija la v0.2.41; copia limpia,
   `--jobs 4 --dev-core`) contra `bbb6058`, en Windows, el 2026-12-31: 8803 casos, 8801 pasan, 0 fallos, 2 saltados, sin
   fugas.
 - **La suite entera de OGR FEM2D** (`9e8c02b`, 0.0.194, que fija la v0.2.41; copia limpia, `--jobs 8 --dev-core`)
