@@ -15,6 +15,8 @@ What it handles
   discretising **bulges** (the arc segments a polyline can carry).
 * ``ARC``, ``CIRCLE`` — discretised at a user-chosen density.
 * ``SPLINE`` — flattened at a user-chosen density.
+* ``ELLIPSE``, whole or a piece of one (v0.2.42) — discretised as a circle
+  is, by its parameter.
 
 Curve discretisation is expressed as **segments per full circle**, which
 is the parameter that behaves consistently whether the entity is a small
@@ -29,8 +31,14 @@ circle, and :attr:`DxfPolyline.arcs` gives the centre of each piece
 arc about that centre, of 90 degrees at most: an arc of sweep S is cut into
 ``ceil(S / 90)`` equal pieces, so a circle gives four quarters and a half
 circle two. The ends of a bulge are the polyline's own vertices, exactly.
-``SPLINE`` is still flattened. A mesher that puts its mid-side nodes on the
-boundary needs the true arc, and the flattened chords cannot give it back.
+A mesher that puts its mid-side nodes on the boundary needs the true arc, and
+the flattened chords cannot give it back.
+
+A ``SPLINE`` and an ``ELLIPSE`` are not made of arcs, and are still flattened.
+With ``curves_as_arcs=True`` too (v0.2.42) they come as the arcs that FOLLOW
+them (:func:`_curve_pieces`): each piece starts, ends and has its middle on
+the curve, and is halved until it is within a small fraction of the curve's
+extent. A stretch that is straight comes as one straight piece.
 
 The entity's own coordinates (v0.2.8)
 -------------------------------------
@@ -243,6 +251,10 @@ class DxfCatalogue:
     unit_factor: float = 1.0          # applied when reading
     skipped: dict = field(default_factory=dict)   # entity type -> count
     notes: dict = field(default_factory=dict)
+    #: v0.2.42 -- ``skipped`` by layer: layer name -> {entity type -> count}.
+    #: Here and not on :class:`DxfLayerInfo`: a layer with nothing that could
+    #: be read is not one of ``layers``, and it is the one that matters.
+    skipped_by_layer: dict = field(default_factory=dict)
 
     def by_name(self, name: str) -> Optional[DxfLayerInfo]:
         for lay in self.layers:
@@ -423,6 +435,104 @@ def _bulge_pieces(p1, p2, bulge):
     return _arc_pieces(cx, cy, r, a1, sweep, p1, p2), (cx, cy)
 
 
+#: How far from the curve an arc that follows it may pass, as a fraction of
+#: the curve's extent times the density asked for: 1/6400 of the extent at
+#: the default 64 segments per circle.
+CURVE_ARC_TOL = 0.01
+
+
+def _arc_through(p, q, m):
+    """The centre of the arc from ``p`` to ``q`` through ``m``, a point
+    between them; None when the three are in line or the arc is of more
+    than :data:`ARC_PIECE_MAX_DEG`."""
+    ax, ay = p[0] - m[0], p[1] - m[1]
+    bx, by = q[0] - m[0], q[1] - m[1]
+    cross, dot = ax * by - ay * bx, ax * bx + ay * by
+    # the angle at m is 180° less half the sweep (inscribed angle)
+    sweep = 360.0 - 2.0 * math.degrees(math.atan2(abs(cross), dot))
+    if cross == 0.0 or sweep > ARC_PIECE_MAX_DEG + 1e-9:
+        return None
+    a2, b2, d = ax * ax + ay * ay, bx * bx + by * by, 2.0 * cross
+    return (m[0] + (by * a2 - ay * b2) / d, m[1] + (ax * b2 - bx * a2) / d)
+
+
+def _curve_pieces(at, breaks, tol):
+    """The curve ``at(t)`` as pieces that follow it: ``(points, centres)``,
+    a centre None where the piece is straight (v0.2.42).
+
+    ``breaks`` are the parameters it is cut at whatever its shape (the knots
+    of a spline, where it may have a corner). Between two of them a piece is
+    an arc through its two ends and the point of the middle of its
+    parameter, or a chord if the curve is straight there. It is taken when
+    the points at a quarter and at three quarters are within ``tol`` of it,
+    and halved when not. The error of such an arc falls with the CUBE of its
+    length at least, and that of a chord with its square, so far fewer
+    pieces do."""
+    pts, centres = [at(breaks[0])], []
+
+    def follow(a, b, p, q, depth):
+        m = at((a + b) / 2.0)
+        inner = (at(a + (b - a) / 4.0), at(b - (b - a) / 4.0))
+        chord = math.dist(p, q)
+        if chord > 0.0:
+            ux, uy = (q[0] - p[0]) / chord, (q[1] - p[1]) / chord
+            if all(abs((s[0] - p[0]) * uy - (s[1] - p[1]) * ux)
+                   <= 1e-6 * chord
+                   and 0.0 <= (s[0] - p[0]) * ux + (s[1] - p[1]) * uy <= chord
+                   for s in (m, *inner)):
+                pts.append(q)
+                centres.append(None)
+                return
+        c = _arc_through(p, q, m)
+        if c is not None:
+            r = math.dist(c, m)
+            if all(abs(math.dist(c, s) - r) <= tol for s in inner):
+                pts.append(q)
+                centres.append(c)
+                return
+        if depth == 0:
+            pts.append(q)
+            centres.append(c)
+            return
+        t = (a + b) / 2.0
+        follow(a, t, p, m, depth - 1)
+        follow(t, b, m, q, depth - 1)
+
+    for a, b in zip(breaks, breaks[1:]):
+        follow(a, b, pts[-1], at(b), 12)
+    return pts, centres
+
+
+def _extent(pts) -> float:
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return max(max(xs) - min(xs), max(ys) - min(ys), 1e-9)
+
+
+def _ellipse_curve(e):
+    """An ELLIPSE as ``(at, start, span)``: its point at a parameter, the
+    parameter it starts at and how far it goes, in radians; a whole one goes
+    2 pi. Centre and axes are the drawing's own coordinates (WCS), and the
+    parameter turns about the extrusion, so a mirrored one runs clockwise.
+    One out of the drawing's plane raises :class:`_NotInPlane`."""
+    ext = e.dxf.extrusion.normalize()
+    if abs(ext.x) > PLANE_TOL or abs(ext.y) > PLANE_TOL:
+        raise _NotInPlane(e.dxftype())
+    c, major, ratio = e.dxf.center, e.dxf.major_axis, float(e.dxf.ratio)
+    side = math.copysign(1.0, ext.z)
+    # the minor axis: extrusion x major axis, times the ratio
+    nx, ny = -side * major.y * ratio, side * major.x * ratio
+    start = float(e.dxf.start_param)
+    span = (float(e.dxf.end_param) - start) % math.tau
+    if span <= 1e-12 or math.tau - span <= 1e-12:
+        span = math.tau
+
+    def at(t):
+        u, v = math.cos(t), math.sin(t)
+        return (c.x + major.x * u + nx * v, c.y + major.y * u + ny * v)
+    return at, start, span
+
+
 def _polyline_with_bulges(raw, closed, keep_arcs, segments_per_circle):
     """The points of a polyline given as ``(x, y, bulge)`` vertices, and
     the centre of each piece. A centre is None where the piece is straight,
@@ -493,7 +603,8 @@ def _ocs_to_wcs(ocs, p):
 
 # ======================================================================
 def read_dxf(path, unit: str = "m", segments_per_circle: int = 64,
-             keep_arcs: bool = False) -> DxfCatalogue:
+             keep_arcs: bool = False, *,
+             curves_as_arcs: bool = False) -> DxfCatalogue:
     """Read a DXF file into a :class:`DxfCatalogue`.
 
     Args:
@@ -501,19 +612,27 @@ def read_dxf(path, unit: str = "m", segments_per_circle: int = 64,
         unit: drawing unit the file is in; coordinates are converted to
             metres. Defaults to metres, as agreed.
         segments_per_circle: discretisation density for arcs, circles,
-            splines and polyline bulges. With ``keep_arcs`` it only applies
-            to splines.
+            ellipses, splines and polyline bulges. With ``keep_arcs`` it only
+            applies to ellipses and splines; with ``curves_as_arcs`` it says
+            how closely their arcs follow them.
         keep_arcs: keep the circular arcs (``ARC``, ``CIRCLE`` and polyline
             bulges) as arcs. They come as pieces of 90 degrees at most, and
             :attr:`DxfPolyline.arcs` gives the centre of each one (see the
             module's docstring). By default they are flattened, as always.
 
+        curves_as_arcs: with ``keep_arcs``, give an ``ELLIPSE`` and a
+            ``SPLINE`` as the arcs that follow them, in ``arcs`` like the
+            rest (v0.2.42).
+
     Raises:
+        ValueError: if ``curves_as_arcs`` is asked for without ``keep_arcs``.
         RuntimeError: if ``ezdxf`` is unavailable or the file cannot be
             read. Nothing partial is returned: a half-read drawing would
             be worse than a clear failure.
     """
     from .messages import EZDXF_MISSING, UNREADABLE, DxfReadError
+    if curves_as_arcs and not keep_arcs:
+        raise ValueError("curves_as_arcs needs keep_arcs=True")
     if ezdxf is None:
         raise DxfReadError(EZDXF_MISSING)
     factor = UNIT_FACTORS.get(unit, 1.0)
@@ -536,6 +655,11 @@ def read_dxf(path, unit: str = "m", segments_per_circle: int = 64,
                 name=name, proposed_kind=guess_kind(name),
                 kind=guess_kind(name))
         return layers[name]
+
+    def _skip(what, layer_name):
+        cat.skipped[what] = cat.skipped.get(what, 0) + 1
+        here = cat.skipped_by_layer.setdefault(layer_name, {})
+        here[what] = here.get(what, 0) + 1
 
     def _scale(pts):
         return [(x * factor, y * factor) for x, y in pts]
@@ -567,7 +691,7 @@ def read_dxf(path, unit: str = "m", segments_per_circle: int = 64,
                                             float(centre[1]) * factor)
                 clean.append(p)
         if len(clean) < 2:
-            cat.skipped["degenerate"] = cat.skipped.get("degenerate", 0) + 1
+            _skip("degenerate", layer_name)
             return
         lay.polylines.append(DxfPolyline(points=clean, closed=closed,
                                          layer=layer_name, source=etype,
@@ -652,28 +776,54 @@ def read_dxf(path, unit: str = "m", segments_per_circle: int = 64,
                 # derived from the spline's own extent so the density
                 # scales with the curve rather than with absolute units.
                 ctrl = [(p[0], p[1]) for p in e.control_points]
-                if len(ctrl) >= 2:
-                    xs = [p[0] for p in ctrl]
-                    ys = [p[1] for p in ctrl]
-                    extent = max(max(xs) - min(xs), max(ys) - min(ys),
-                                 1e-9)
-                else:
-                    extent = 1.0
+                extent = _extent(ctrl) if len(ctrl) >= 2 else 1.0
+                if curves_as_arcs:
+                    curve = e.construction_tool()
+                    if len(ctrl) < 2:           # given by its fit points
+                        extent = _extent([(p[0], p[1])
+                                          for p in curve.control_points])
+
+                    def at(t, curve=curve):
+                        p = curve.point(t)
+                        return (p[0], p[1])
+                    pts, centres = _curve_pieces(
+                        at, sorted({float(k) for k in curve.knots()}),
+                        CURVE_ARC_TOL * extent / max(segments_per_circle, 4))
+                    _add(layer_name, etype, pts, bool(e.closed), handle,
+                         centres)
+                    continue
                 tol = extent / max(segments_per_circle, 4) / 4.0
                 pts = [(p[0], p[1]) for p in e.flattening(
                     tol, segments=max(4, int(segments_per_circle) // 8))]
                 _add(layer_name, etype, pts, bool(e.closed), handle)
 
+            elif etype == "ELLIPSE":
+                at, start, span = _ellipse_curve(e)
+                whole = span == math.tau
+                if curves_as_arcs:
+                    quarters = math.ceil(span / (math.pi / 2.0) - 1e-9)
+                    pts, centres = _curve_pieces(
+                        at, [start + span * k / quarters
+                             for k in range(quarters + 1)],
+                        CURVE_ARC_TOL * 2.0 * e.dxf.major_axis.magnitude
+                        / max(segments_per_circle, 4))
+                else:
+                    n = max(2, int(round(
+                        segments_per_circle * span / math.tau)))
+                    pts, centres = [at(start + span * k / n)
+                                    for k in range(n + 1)], ()
+                if whole:
+                    pts[-1] = pts[0]
+                _add(layer_name, etype, pts, whole, handle, centres)
+
             else:
-                cat.skipped[etype] = cat.skipped.get(etype, 0) + 1
+                _skip(etype, layer_name)
         except _NotInPlane:
-            key = f"{etype} (not in the XY plane)"
-            cat.skipped[key] = cat.skipped.get(key, 0) + 1
+            _skip(f"{etype} (not in the XY plane)", layer_name)
         except Exception:  # noqa: BLE001
             # A malformed entity must not abort the whole import: it is
             # counted so the problem report can mention it.
-            cat.skipped[f"{etype} (unreadable)"] = cat.skipped.get(
-                f"{etype} (unreadable)", 0) + 1
+            _skip(f"{etype} (unreadable)", layer_name)
 
     cat.layers = sorted(layers.values(), key=lambda p: p.name)
     cat.notes["entities"] = cat.total_entities
